@@ -1583,7 +1583,7 @@ kbd {
 .shield {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 300; /* above the liquid cursor */
   display: grid;
   place-content: center;
   gap: 8px;
