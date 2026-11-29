@@ -6,6 +6,10 @@ import { Computer, type TabId } from './Computer';
 import { Loader } from './Loader';
 import { CHAR_HEIGHT, FRIENDS, SPAWN, STATIONS, US } from './data';
 import { FriendsLightbox } from './Friends';
+import { LiquidCursor, setCursorHint } from './LiquidCursor';
+import { LandingFX } from './LandingFX';
+
+const HINTS: Record<string, string> = { computer: 'Open', bike: 'Rev', football: 'Kick', us: 'View', friend: 'View' };
 import { createRoom, ISO_DIR, type Room } from './three/scene';
 import { loadCharacter, type CutOut } from './sprite';
 import { buildGrid, blocked, findPath, type Grid } from './pathfind';
@@ -85,6 +89,10 @@ export function Experience() {
   const [ready, setReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [phase, setPhase] = useState<Phase>('intro');
+  useEffect(() => {
+    document.documentElement.dataset.cursorMode = phase === 'computer' || phase === 'pov-in' ? 'os' : '';
+    setCursorHint(null);
+  }, [phase]);
   const [near, setNear] = useState(-1);
   const [walking, setWalking] = useState(false);
   const [hover, setHover] = useState(false);
@@ -487,8 +495,10 @@ export function Experience() {
   };
   const onCanvasMove = (e: React.MouseEvent) => {
     const room = roomRef.current;
-    if (!room || phaseRef.current !== 'room') return;
-    const h = !!room.pick(e.clientX, e.clientY);
+    if (!room || phaseRef.current !== 'room') return setCursorHint(null);
+    const p = room.pick(e.clientX, e.clientY);
+    setCursorHint(p ? HINTS[p.split(':')[0]] : null);
+    const h = !!p;
     if (h !== hover) setHover(h);
   };
 
@@ -526,6 +536,7 @@ export function Experience() {
             ref={(el) => (labelRefs.current[i] = el)}
             className={`label label--${s.side} ${near === i ? 'is-near' : ''}`}
             onClick={() => goStation(i)}
+            data-cursor="Go"
           >
             <span className="ring" />
             <span className="leader" />
@@ -652,16 +663,17 @@ export function Experience() {
       {/* intro */}
       {sprites && (
         <div className="intro" ref={introRef} onClick={enter}>
+          {(phase === 'intro' || phase === 'entering') && <LandingFX />}
           <div className="intro-copy">
             <div className="intro-hi">Hey, I'm</div>
             <h1>Kalyan.</h1>
             <p className="intro-role">Backend Engineer. Java, Python and distributed systems.</p>
             <p className="intro-body">This is my room. It's a little messy, but everything I love is in here. Walk around, poke at things, and check the laptop for the work.</p>
             <div className="intro-ctas">
-              <button className="intro-cta" onClick={enter}>
+              <button className="intro-cta" onClick={enter} data-cursor="Enter">
                 Step inside <ArrowRight size={18} />
               </button>
-              <a className="intro-cta intro-cta--ghost" href="/resume/" onClick={(e) => e.stopPropagation()}>
+              <a className="intro-cta intro-cta--ghost" href="/resume/" onClick={(e) => e.stopPropagation()} data-cursor="Read">
                 <FileText size={17} /> 30-second résumé
               </a>
             </div>
@@ -686,6 +698,7 @@ export function Experience() {
       <AnimatePresence>{friendsAt !== null && <FriendsLightbox key="friends" group={friendsAt} onClose={() => setFriendsAt(null)} />}</AnimatePresence>
       <AnimatePresence>{phase === 'computer' && <Computer key="os" initialTab={tab} bustUrl={sprites?.bust.url} onClose={closeComputer} />}</AnimatePresence>
       {phase === 'computer' && <div className="flash" />}
+      <LiquidCursor />
 
       <AnimatePresence>{!(loaded && ready) && <Loader key="loader" onDone={() => setLoaded(true)} skip={reduced} />}</AnimatePresence>
     </div>

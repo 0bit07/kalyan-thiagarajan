@@ -1596,3 +1596,52 @@ kbd {
 @media print {
   body * { visibility: hidden !important; }
 }
+
+/* ---------------- liquid cursor ---------------- */
+html.has-liquid,
+html.has-liquid * {
+  cursor: none !important;
+}
+.liquid-blob {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 200;
+  pointer-events: none;
+  mix-blend-mode: difference;
+}
+.liquid-label {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 201;
+  pointer-events: none;
+  font: 800 10px var(--f-head);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f3e9d6;
+  mix-blend-mode: difference;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+.liquid-sparks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 199;
+  pointer-events: none;
+}
+
+/* ---------------- landing particles + ink ---------------- */
+.landing-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+.intro-copy,
+.intro-art { position: relative; z-index: 1; }
