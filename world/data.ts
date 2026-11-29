@@ -274,3 +274,16 @@ export const FRIENDS: FriendGroup[] = [
       'The crew I ship with at Zoho. Code reviews and production fixes during the week, team outings like this one when we get the chance. Good engineers, better people.',
   },
 ];
+
+// Her photos open from the heart on the family wall.
+export const US: FriendGroup[] = [
+  {
+    id: 'us',
+    title: 'Us',
+    when: '',
+    where: 'My girlfriend',
+    photos: ['/us/2.jpg', '/us/1.jpg', '/us/3.jpg', '/us/4.jpg'],
+    story:
+      "My favourite person. Theme parks, long drives, mirror selfies and quiet evenings: she's in all my best memories, and she's the reason I keep pushing to be better.",
+  },
+];

@@ -1,20 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { FRIENDS } from './data';
+import { FRIENDS, type FriendGroup } from './data';
 
 // Zoomed-in view of a friends photo, with the story behind it.
-export function FriendsLightbox({ group, onClose }: { group: number; onClose: () => void }) {
+export function FriendsLightbox({ groups = FRIENDS, group, onClose }: { groups?: FriendGroup[]; group: number; onClose: () => void }) {
   const [gi, setGi] = useState(group);
   const [pi, setPi] = useState(0);
-  const g = FRIENDS[gi];
+  const g = groups[gi];
 
   const go = (d: 1 | -1) => {
     // step through every photo, crossing into the next group at the ends
     if (pi + d >= 0 && pi + d < g.photos.length) return setPi(pi + d);
-    const ng = (gi + d + FRIENDS.length) % FRIENDS.length;
+    const ng = (gi + d + groups.length) % groups.length;
     setGi(ng);
-    setPi(d === 1 ? 0 : FRIENDS[ng].photos.length - 1);
+    setPi(d === 1 ? 0 : groups[ng].photos.length - 1);
   };
 
   useEffect(() => {
@@ -40,8 +40,8 @@ export function FriendsLightbox({ group, onClose }: { group: number; onClose: ()
         <button className="fl-close" onClick={onClose} aria-label="Close">
           <X size={20} />
         </button>
-        <div className="fl-tabs">
-          {FRIENDS.map((f, i) => (
+        <div className={`fl-tabs ${groups.length < 2 ? 'is-single' : ''}`}>
+          {groups.map((f, i) => (
             <button
               key={f.id}
               className={i === gi ? 'is-on' : ''}
@@ -50,21 +50,15 @@ export function FriendsLightbox({ group, onClose }: { group: number; onClose: ()
                 setPi(0);
               }}
             >
-              {f.title} <span>{f.when}</span>
+              {f.title} {f.when && <span>{f.when}</span>}
             </button>
           ))}
         </div>
         <div className="fl-photo">
           <AnimatePresence mode="wait">
-            <motion.img
-              key={g.photos[pi]}
-              src={g.photos[pi]}
-              alt={`${g.title}, ${g.when}`}
-              initial={{ opacity: 0, scale: 1.03 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25 }}
-            />
+            <motion.div key={g.photos[pi]} className="fl-img" initial={{ opacity: 0, scale: 1.03 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+              <ProtectedPhoto src={g.photos[pi]} label={`${g.title}${g.when ? `, ${g.when}` : ''}`} />
+            </motion.div>
           </AnimatePresence>
           <button className="fl-nav fl-prev" onClick={() => go(-1)} aria-label="Previous photo">
             <ChevronLeft size={22} />
@@ -83,11 +77,35 @@ export function FriendsLightbox({ group, onClose }: { group: number; onClose: ()
         <div className="fl-text">
           <div className="fl-kicker">{g.where}</div>
           <h3>
-            {g.title} <span>· {g.when}</span>
+            {g.title} {g.when && <span>· {g.when}</span>}
           </h3>
           <p>{g.story}</p>
         </div>
       </motion.div>
     </motion.div>
   );
+}
+
+// Draws the photo onto a canvas instead of an <img>, so there's no "Save image as",
+// no drag-out and no long-press save. (A determined visitor can still screenshot it.)
+function ProtectedPhoto({ src, label }: { src: string; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = ref.current;
+      if (!cv) return;
+      cv.width = img.naturalWidth;
+      cv.height = img.naturalHeight;
+      const c = cv.getContext('2d')!;
+      c.drawImage(img, 0, 0);
+      // a light watermark in the corner
+      c.font = `600 ${Math.round(cv.width / 40)}px Poppins, sans-serif`;
+      c.fillStyle = 'rgba(255,255,255,0.55)';
+      c.textAlign = 'right';
+      c.fillText('© Kalyan Thiagarajan', cv.width - cv.width / 50, cv.height - cv.width / 50);
+    };
+    img.src = src;
+  }, [src]);
+  return <canvas ref={ref} className="fl-canvas" role="img" aria-label={label} />;
 }

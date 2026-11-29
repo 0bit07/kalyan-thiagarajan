@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X, SkipBack, SkipForward, Play, Pause, FileText, ArrowRight } from 'lucide-react';
 import { Computer, type TabId } from './Computer';
 import { Loader } from './Loader';
-import { CHAR_HEIGHT, FRIENDS, SPAWN, STATIONS } from './data';
+import { CHAR_HEIGHT, FRIENDS, SPAWN, STATIONS, US } from './data';
 import { FriendsLightbox } from './Friends';
 import { createRoom, ISO_DIR, type Room } from './three/scene';
 import { loadCharacter, type CutOut } from './sprite';
@@ -38,7 +38,47 @@ export function Experience() {
   const music = useRef<Playlist | null>(null);
   const [friendsAt, setFriendsAt] = useState<number | null>(null);
   const friendsOpen = useRef(false);
-  friendsOpen.current = friendsAt !== null;
+  const [usOpen, setUsOpen] = useState(false);
+  friendsOpen.current = friendsAt !== null || usOpen;
+  // Personal photos: blank the screen when a screenshot shortcut is pressed or the window loses focus.
+  // This deters casual saving; nothing in a browser can fully stop a screenshot.
+  const [shield, setShield] = useState(false);
+  useEffect(() => {
+    let t = 0;
+    const on = (ms = 2500) => {
+      setShield(true);
+      window.clearTimeout(t);
+      if (ms) t = window.setTimeout(() => setShield(false), ms);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey) || (e.key === 's' && (e.metaKey || e.ctrlKey))) {
+        if (e.key === 's') e.preventDefault();
+        on();
+      }
+    };
+    const blur = () => on(0);
+    const focus = () => setShield(false);
+    const vis = () => (document.hidden ? on(0) : setShield(false));
+    const noMenu = (e: MouseEvent) => e.preventDefault();
+    const noDrag = (e: DragEvent) => e.preventDefault();
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('keyup', key, true);
+    window.addEventListener('blur', blur);
+    window.addEventListener('focus', focus);
+    document.addEventListener('visibilitychange', vis);
+    document.addEventListener('contextmenu', noMenu);
+    document.addEventListener('dragstart', noDrag);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('keyup', key, true);
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('focus', focus);
+      document.removeEventListener('visibilitychange', vis);
+      document.removeEventListener('contextmenu', noMenu);
+      document.removeEventListener('dragstart', noDrag);
+    };
+  }, []);
   const [songIdx, setSongIdx] = useState(0);
 
   const [sprites, setSprites] = useState<{ full: CutOut; bust: CutOut } | null>(null);
@@ -434,6 +474,10 @@ export function Experience() {
       room.rev();
       return goStation(STATIONS.findIndex((s) => s.id === 'bike'));
     }
+    if (hit === 'us') {
+      setUsOpen(true);
+      return goStation(STATIONS.findIndex((s) => s.id === 'squad'));
+    }
     if (hit?.startsWith('friend:')) {
       setFriendsAt(Number(hit.slice(7)));
       return goStation(STATIONS.findIndex((s) => s.id === 'friends'));
@@ -558,6 +602,11 @@ export function Experience() {
                 Rev it 🏍️
               </button>
             )}
+            {station.id === 'squad' && (
+              <button className="spot-cta spot-cta--ghost" onClick={() => setUsOpen(true)}>
+                Us ❤️
+              </button>
+            )}
             {station.id === 'friends' &&
               FRIENDS.map((f, i) => (
                 <button key={f.id} className="spot-cta spot-cta--ghost" onClick={() => setFriendsAt(i)}>
@@ -627,6 +676,13 @@ export function Experience() {
         </div>
       )}
 
+      <AnimatePresence>{usOpen && <FriendsLightbox key="us" groups={US} group={0} onClose={() => setUsOpen(false)} />}</AnimatePresence>
+      {shield && (
+        <div className="shield">
+          <b>THE DEN</b>
+          <span>Photos are private. Come back to keep exploring.</span>
+        </div>
+      )}
       <AnimatePresence>{friendsAt !== null && <FriendsLightbox key="friends" group={friendsAt} onClose={() => setFriendsAt(null)} />}</AnimatePresence>
       <AnimatePresence>{phase === 'computer' && <Computer key="os" initialTab={tab} bustUrl={sprites?.bust.url} onClose={closeComputer} />}</AnimatePresence>
       {phase === 'computer' && <div className="flash" />}

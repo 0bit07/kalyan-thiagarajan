@@ -15,7 +15,7 @@ export type Box2 = { x0: number; x1: number; z0: number; z1: number };
 export const ISO_DIR = new THREE.Vector3(1, 0.9, 1).normalize();
 const ELEV_COS = Math.sqrt(ISO_DIR.x ** 2 + ISO_DIR.z ** 2);
 
-export type Pick = 'computer' | 'football' | 'bike' | `friend:${number}` | null;
+export type Pick = 'computer' | 'football' | 'bike' | 'us' | `friend:${number}` | null;
 
 export type Room = {
   scene: THREE.Scene;
@@ -49,6 +49,7 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
   const camera = new THREE.OrthographicCamera(-10, 10, 7, -7, 0.1, 300);
 
   const laptopParts: THREE.Object3D[] = [];
+  const usParts: THREE.Object3D[] = [];
   const laptop = new THREE.Vector3(-5.5, 1.06, 3.5);
   const laptopNormal = new THREE.Vector3(1, 0, 0);
   let screenCtx: CanvasRenderingContext2D | null = null;
@@ -478,8 +479,7 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
 
   // ---------------------------------------------------------------- RIGHT WALL: squad, music, wall bike, racket, shoes, books
   {
-    const P = (who: T.Who) => flat(T.portraitTex(who));
-    // real family photos where we have them; illustrated placeholders for the rest
+    // family photos
     const photo = (url: string) => {
       const tex = new THREE.TextureLoader().load(url);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -487,10 +487,10 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
       return flat(tex, false, '#E6E2DA');
     };
     frame(0.72, 0.85, photo('/family/dad.jpg'), 'right', -5.0, 3.1, 0.04, '#111214');
-    frame(0.72, 0.85, P('mum'), 'right', -4.0, 3.18, -0.03);
+    frame(0.72, 0.85, photo('/family/mum.jpg'), 'right', -4.0, 3.18, -0.03, '#111214');
     frame(0.72, 0.85, photo('/family/sister.jpg'), 'right', -3.0, 3.05, 0.02, '#111214');
-    frame(0.66, 0.78, P('grandma'), 'right', -4.95, 1.95, -0.03);
-    frame(0.66, 0.78, P('grandpa'), 'right', -3.95, 1.98, 0.03);
+    frame(0.66, 0.78, photo('/family/grandma.jpg'), 'right', -4.95, 1.95, -0.03, '#111214');
+    frame(0.66, 0.78, photo('/family/grandpa.jpg'), 'right', -3.95, 1.98, 0.03, '#111214');
     const shape = new THREE.Shape();
     shape.moveTo(0, -0.36);
     shape.bezierCurveTo(-0.52, -0.02, -0.42, 0.4, -0.18, 0.37);
@@ -501,7 +501,26 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
     heart.position.set(-2.95, 1.98, -5.99);
     ink(heart, 40);
     scene.add(heart);
-    const couple = plane(0.42, 0.42, flat(T.coupleTex()), [-2.95, 2.01, -5.93]);
+    // the two of us, cropped to a circle inside the heart
+    const usCanvas = document.createElement('canvas');
+    usCanvas.width = usCanvas.height = 400;
+    const usTex = new THREE.CanvasTexture(usCanvas);
+    usTex.colorSpace = THREE.SRGBColorSpace;
+    const usImg = new Image();
+    usImg.onload = () => {
+      const c = usCanvas.getContext('2d')!;
+      c.beginPath();
+      c.arc(200, 200, 196, 0, Math.PI * 2);
+      c.clip();
+      c.drawImage(usImg, 0, 0, 400, 400);
+      c.lineWidth = 10;
+      c.strokeStyle = '#FFF4EC';
+      c.stroke();
+      usTex.needsUpdate = true;
+    };
+    usImg.src = '/us/heart.jpg';
+    const couple = plane(0.46, 0.46, new THREE.MeshBasicMaterial({ map: usTex, transparent: true, color: '#E6E2DA', toneMapped: false }), [-2.95, 1.99, -5.93]);
+    usParts.push(heart, couple);
     anim.push((t) => {
       const s = 1 + Math.max(0, Math.sin(t * 4)) * 0.05;
       heart.scale.setScalar(s);
@@ -971,12 +990,13 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
   };
   const pick = (x: number, y: number): Pick => {
     setRay(x, y);
-    const hits = ray.intersectObjects([...laptopParts, football, football2, bikeGroup, ...friendFrames], true);
+    const hits = ray.intersectObjects([...laptopParts, football, football2, bikeGroup, ...friendFrames, ...usParts], true);
     for (const h of hits) {
       let o: THREE.Object3D | null = h.object;
       while (o) {
         if (o === football || o === football2) return 'football';
         if (o === bikeGroup) return 'bike';
+        if (usParts.includes(o)) return 'us';
         if (typeof o.userData.friend === 'number') return `friend:${o.userData.friend as number}`;
         if (laptopParts.includes(o)) return 'computer';
         o = o.parent;

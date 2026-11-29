@@ -1564,3 +1564,35 @@ kbd {
   .fl-text h3 { font-size: 20px; }
   .fl-text p { font-size: 14px; }
 }
+
+.fl-img { display: grid; place-items: center; width: 100%; }
+.fl-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
+}
+.fl-tabs.is-single button { pointer-events: none; }
+.den canvas, .fl { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (max-width: 760px) { .fl-canvas { max-height: 45vh; } }
+
+/* privacy shield shown on screenshot shortcuts / when the window loses focus */
+.shield {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  text-align: center;
+  background: #0d0b0a;
+  color: #f3e9d6;
+}
+.shield b { font: 48px var(--f-display); letter-spacing: 0.02em; }
+.shield span { font: 500 14px var(--f-head); opacity: 0.7; }
+@media print {
+  body * { visibility: hidden !important; }
+}
