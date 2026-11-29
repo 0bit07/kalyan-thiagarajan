@@ -4,6 +4,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import * as T from './textures';
 import type { CutOut } from '../sprite';
+import { revEngine } from '../music';
 
 // Warm isometric den. Floor y=0, room x,z ∈ [-6, 6]. Walls: x=-6 (left) and z=-6 (right/back).
 // Orthographic camera looks from +x,+y,+z.
@@ -160,7 +161,6 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
   // cove LEDs along the top of both walls wash the concrete
   warm(-5.4, 3.7, 0, 2.2, 7);
   warm(0, 3.7, -5.4, 2.2, 7);
-  warm(-5.4, 3.7, -5.4, 1.2, 5);
   warm(1.5, 3.2, 2.5, 0.9, 8, '#FFD8AA');
 
   // ---------------------------------------------------------------- shell
@@ -178,7 +178,7 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
   box([12, 0.03, 0.04], '', [0, 4.12, -5.96], { mat: glow('#FFC88A'), ink: false, cast: false });
 
   // rugs
-  plane(4.0, 2.9, toonMap(T.ringRugTex()), [0.2, 0.012, -1.4], [-Math.PI / 2, 0, 0]);
+  plane(4.0, 3.0, toonMap(T.comicRugTex()), [0.2, 0.012, -1.4], [-Math.PI / 2, 0, 0]);
   plane(2.6, 2.2, toon('#25272B'), [-4.4, 0.012, 3.6], [-Math.PI / 2, 0, 0]);
   plane(1.4, 2.4, toon('#34363A'), [3.9, 0.014, 0.6], [-Math.PI / 2, 0, 0]);
 
@@ -191,10 +191,10 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
     box([0.08, 0.74, 0.08], '#2A1E17', [-5.9, 0.37, 2.35]);
     block(-6, -4.6, 2.2, 4.8);
     // laptop (screen faces +x)
-    const base = box([0.5, 0.03, 0.66], '#C9CED6', [-5.32, 0.835, 3.5]);
-    box([0.3, 0.005, 0.5], '#2A2F38', [-5.28, 0.852, 3.5], { ink: false });
+    const base = box([0.5, 0.03, 0.66], '#C9CED6', [-5.07, 0.835, 3.05]);
+    box([0.3, 0.005, 0.5], '#2A2F38', [-5.03, 0.852, 3.05], { ink: false });
     const lid = new THREE.Group();
-    lid.position.set(-5.56, 0.85, 3.5);
+    lid.position.set(-5.31, 0.85, 3.05);
     lid.rotation.z = 0.22;
     box([0.03, 0.44, 0.66], '#C9CED6', [0, 0.22, 0], { parent: lid });
     scene.add(lid);
@@ -209,21 +209,53 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
     screen.getWorldPosition(laptop);
     screen.getWorldDirection(laptopNormal);
     laptopParts.push(lid, base);
-    // lamp
-    cyl(0.12, 0.14, 0.04, '#2A2F38', [-5.7, 0.84, 2.6]);
-    rod([-5.7, 0.86, 2.6], [-5.55, 1.45, 2.65], 0.02, '#2A2F38');
-    rod([-5.55, 1.45, 2.65], [-5.25, 1.55, 2.75], 0.02, '#2A2F38');
-    cyl(0.05, 0.16, 0.18, '#2A2F38', [-5.2, 1.48, 2.78], { rot: [0, 0, -0.7] });
-    ball(0.05, '#FFE2A6', [-5.15, 1.4, 2.8], [1, 1, 1], { mat: glow('#FFE2A6'), cast: false });
+    // second tier: a riser shelf along the wall holding the monitor and speakers
+    const RY = 0.98; // riser top
+    box([0.42, 0.04, 2.3], '#3A2A20', [-5.76, RY - 0.02, 3.5]);
+    for (const z of [2.4, 3.5, 4.6]) box([0.38, 0.12, 0.04], '#2A1E17', [-5.76, 0.88, z]);
+    for (let i = 0; i < 6; i++) box([0.22, 0.09, 0.05], ['#C8322E', '#E9E1D3', '#2F5D7C', '#E9B44C', '#4F8F5C', '#8A8F98'][i], [-5.78, 0.872, 2.55 + i * 0.07], { ink: false });
+    box([0.02, 0.01, 2.26], '', [-5.55, 0.83, 3.5], { mat: glow('#FFC88A'), ink: false, cast: false });
+    // monitor on an arm-style stand
+    box([0.18, 0.015, 0.26], '#1B1C20', [-5.8, RY + 0.008, 3.98]);
+    rod([-5.82, RY, 3.98], [-5.82, RY + 0.3, 3.98], 0.025, '#1B1C20');
+    box([0.04, 0.58, 1.0], '#141519', [-5.78, RY + 0.52, 3.98]);
+    plane(0.95, 0.53, flat(T.monitorTex(), false, '#FFFFFF'), [-5.755, RY + 0.52, 3.98], [0, Math.PI / 2, 0]);
+    box([0.012, 0.012, 0.9], '', [-5.8, RY + 0.83, 3.98], { mat: glow('#9CC8FF'), ink: false, cast: false });
+    // bookshelf speakers either side
+    for (const z of [3.25, 4.66]) {
+      box([0.22, 0.32, 0.18], '#1B1C20', [-5.78, RY + 0.16, z]);
+      cyl(0.055, 0.055, 0.01, '#3A3C42', [-5.665, RY + 0.11, z], { rot: [0, 0, Math.PI / 2], ink: false });
+      cyl(0.025, 0.025, 0.01, '#3A3C42', [-5.665, RY + 0.24, z], { rot: [0, 0, Math.PI / 2], ink: false });
+    }
+    // keyboard + mouse in front of the monitor
+    box([0.16, 0.02, 0.5], '#1F2126', [-5.02, 0.83, 4.0]);
+    box([0.13, 0.006, 0.46], '#3A3D44', [-5.02, 0.843, 4.0], { ink: false });
+    ball(0.035, '#1F2126', [-5.0, 0.84, 4.35], [1, 0.5, 0.75]);
+    // subwoofer under the desk
+    box([0.42, 0.42, 0.42], '#141519', [-5.65, 0.21, 2.75]);
+    cyl(0.14, 0.14, 0.012, '#2A2C31', [-5.435, 0.21, 2.75], { rot: [0, 0, Math.PI / 2] });
+    cyl(0.05, 0.05, 0.014, '#0B0C0E', [-5.43, 0.21, 2.75], { rot: [0, 0, Math.PI / 2], ink: false });
+    // headphone stand with the grey over-ears
+    cyl(0.07, 0.08, 0.02, '#1B1C20', [-5.35, 0.83, 4.6]);
+    rod([-5.35, 0.83, 4.6], [-5.35, 1.2, 4.6], 0.012, '#1B1C20');
+    torus(0.12, 0.02, '#8E949C', [-5.35, 1.12, 4.6], { arc: Math.PI, rot: [0, Math.PI / 2, 0] });
+    for (const dz of [-0.12, 0.12]) ball(0.065, '#A9AFB6', [-5.35, 1.08, 4.6 + dz], [0.7, 1, 0.55]);
+    // lamp on the riser
+    const LY = RY - 0.84;
+    cyl(0.1, 0.12, 0.04, '#2A2F38', [-5.75, 0.84 + LY, 2.55]);
+    rod([-5.75, 0.86 + LY, 2.55], [-5.62, 1.42 + LY, 2.6], 0.02, '#2A2F38');
+    rod([-5.62, 1.42 + LY, 2.6], [-5.35, 1.5 + LY, 2.7], 0.02, '#2A2F38');
+    cyl(0.05, 0.16, 0.18, '#2A2F38', [-5.3, 1.43 + LY, 2.72], { rot: [0, 0, -0.7] });
+    ball(0.05, '#FFE2A6', [-5.25, 1.35 + LY, 2.74], [1, 1, 1], { mat: glow('#FFE2A6'), cast: false });
     const lamp = new THREE.PointLight('#FFC97A', 1.8, 3.4, 1.6);
-    lamp.position.set(-5.0, 1.35, 2.85);
+    lamp.position.set(-5.1, 1.3 + LY, 2.8);
     scene.add(lamp);
     // notebook, pen, mug, plant
-    box([0.26, 0.02, 0.34], '#F2E6D2', [-5.05, 0.83, 4.3], { rot: [0, 0.3, 0] });
-    rod([-5.0, 0.85, 4.18], [-5.12, 0.85, 4.42], 0.008, '#C8322E');
-    cyl(0.06, 0.06, 0.13, '#F2E6D2', [-5.7, 0.885, 4.5]);
-    cyl(0.07, 0.06, 0.12, '#B5683E', [-5.75, 0.88, 2.95]);
-    ball(0.1, '#4F8F5C', [-5.75, 1.02, 2.95]);
+    box([0.26, 0.02, 0.34], '#F2E6D2', [-4.98, 0.83, 2.5], { rot: [0, 0.3, 0] });
+    rod([-4.93, 0.85, 2.38], [-5.05, 0.85, 2.62], 0.008, '#C8322E');
+    cyl(0.06, 0.06, 0.13, '#E9E1D3', [-5.1, 0.885, 3.55]);
+    cyl(0.07, 0.06, 0.12, '#2A2B2F', [-5.75, RY + 0.06, 3.0]);
+    ball(0.1, '#4F8F5C', [-5.75, RY + 0.2, 3.0]);
     // office chair with a hoodie on it
     const chair = new THREE.Group();
     chair.position.set(-4.35, 0, 3.4);
@@ -242,7 +274,7 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
 
     frame(1.7, 1.15, flat(T.corkTex()), 'left', 2.8, 2.35, 0, '#5A3825');
     frame(0.62, 0.78, flat(T.sketchPortraitTex(sprite.canvas)), 'left', 4.55, 2.25, 0.03, '#2A1A12');
-    frame(0.42, 0.36, flat(T.certTex()), 'left', 4.55, 1.45, -0.02, '#F2E6D2');
+    frame(0.36, 0.3, flat(T.certTex()), 'left', 4.62, 1.72, -0.02, '#F2E6D2');
 
     // window onto the city at night
     const wz = 0.6;
@@ -382,28 +414,81 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
     scene.add(g);
     block(3.3, 4.7, -3.3, -1.9);
     cyl(1.2, 1.24, 0.08, '#18191C', [4.0, 0.04, -2.6], { seg: 48 });
-    torus(1.22, 0.012, '', [4.0, 0.075, -2.6], { rot: [Math.PI / 2, 0, 0], mat: glow('#FFC88A') });
+    const ring = torus(1.22, 0.012, '', [4.0, 0.075, -2.6], { rot: [Math.PI / 2, 0, 0], mat: glow('#FFC88A') });
     const spot = new THREE.SpotLight('#FFE4C0', 7, 10, 0.42, 0.65, 1);
     spot.position.set(4.6, 6.2, -1.6);
     spot.target.position.set(4.0, 0.6, -2.6);
     scene.add(spot, spot.target);
 
+    // rev: the bike rocks on its suspension, the headlight flares, exhaust puffs out the back
+    const flare = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.4, 1.4),
+      new THREE.MeshBasicMaterial({ map: T.shadowTex(), color: '#FFF1C8', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    );
+    flare.position.set(0, 1.06, 0.82);
+    lean.add(flare);
+    const puffMat = new THREE.MeshBasicMaterial({ color: '#B9BCC2', transparent: true, opacity: 0, depthWrite: false });
+    const puffs = Array.from({ length: 7 }, () => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), puffMat.clone());
+      scene.add(m);
+      return m;
+    });
+    const tip = new THREE.Vector3();
+    const tail = new THREE.Vector3();
+    const ringMat = ring.material as THREE.MeshBasicMaterial;
+    const ringBase = new THREE.Color('#FFC88A');
+    const ringHot = new THREE.Color('#FF4655');
     let revT = -10;
-    revFn = () => (revT = performance.now() / 1000);
+    revFn = () => {
+      revT = performance.now() / 1000;
+      revEngine();
+    };
     anim.push((t) => {
       const k = t - revT;
-      const on = k >= 0 && k < 1.2;
-      lean.position.x = on ? Math.sin(k * 70) * 0.012 * (1 - k / 1.2) : 0;
-      (lens.material as THREE.MeshBasicMaterial).color.set(on && k < 0.9 ? '#FFFFFF' : '#FFF4D0');
+      const on = k >= 0 && k < 1.8;
+      const rpm = on ? Math.min(1, k / 0.35) * (k > 0.85 ? Math.max(0, 1 - (k - 0.85) / 0.8) : 1) : 0;
+      lean.position.x = on ? Math.sin(k * 90) * 0.02 * (0.3 + rpm) : 0;
+      lean.position.y = on ? Math.abs(Math.sin(k * 45)) * 0.012 * rpm : 0;
+      lean.rotation.x = on ? -0.03 * rpm : 0;
+      (lens.material as THREE.MeshBasicMaterial).color.set(on ? '#FFFFFF' : '#FFF4D0');
+      flare.quaternion.copy(camera.quaternion);
+      g.updateMatrixWorld();
+      flare.quaternion.premultiply(lean.getWorldQuaternion(new THREE.Quaternion()).invert());
+      (flare.material as THREE.MeshBasicMaterial).opacity = on ? 0.35 + rpm * 0.55 : 0;
+      flare.scale.setScalar(0.7 + rpm * 0.6);
+      spot.intensity = 7 + rpm * 5 + (on ? Math.sin(k * 60) * 0.6 : 0);
+      ringMat.color.copy(ringBase).lerp(ringHot, rpm);
+      // exhaust puffs drift back and up from the tail pipe
+      lean.localToWorld(tip.set(0.22, 0.41, -1.05));
+      lean.localToWorld(tail.set(0.22, 0.55, -1.9)).sub(tip);
+      puffs.forEach((p, i) => {
+        const pk = k - i * 0.16;
+        const life = on && pk >= 0 ? (pk % 0.9) / 0.9 : -1;
+        const mat = p.material as THREE.MeshBasicMaterial;
+        if (life < 0 || k > 1.9) {
+          mat.opacity = 0;
+          return;
+        }
+        p.position.copy(tip).addScaledVector(tail, life).add(new THREE.Vector3(0, life * 0.25, 0));
+        p.scale.setScalar(0.6 + life * 2.4);
+        mat.opacity = (1 - life) * 0.45 * (0.4 + rpm);
+      });
     });
   }
 
   // ---------------------------------------------------------------- RIGHT WALL: squad, music, wall bike, racket, shoes, books
   {
     const P = (who: T.Who) => flat(T.portraitTex(who));
-    frame(0.72, 0.85, P('dad'), 'right', -5.0, 3.1, 0.04);
+    // real family photos where we have them; illustrated placeholders for the rest
+    const photo = (url: string) => {
+      const tex = new THREE.TextureLoader().load(url);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return flat(tex, false, '#E6E2DA');
+    };
+    frame(0.72, 0.85, photo('/family/dad.jpg'), 'right', -5.0, 3.1, 0.04, '#111214');
     frame(0.72, 0.85, P('mum'), 'right', -4.0, 3.18, -0.03);
-    frame(0.72, 0.85, P('sister'), 'right', -3.0, 3.05, 0.02);
+    frame(0.72, 0.85, photo('/family/sister.jpg'), 'right', -3.0, 3.05, 0.02, '#111214');
     frame(0.66, 0.78, P('grandma'), 'right', -4.95, 1.95, -0.03);
     frame(0.66, 0.78, P('grandpa'), 'right', -3.95, 1.98, 0.03);
     const shape = new THREE.Shape();
@@ -518,41 +603,59 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
       frame(1.46, 1.08, flat(tex, false, '#E6E2DA'), 'right', 2.3, 2.75, 0, '#111214');
       box([0.7, 0.04, 0.08], '#C9A86A', [2.3, 3.38, -5.85]);
       box([0.66, 0.012, 0.03], '', [2.3, 3.355, -5.82], { mat: glow('#FFE2A6'), ink: false, cast: false });
-      warm(2.3, 3.1, -5.4, 1.2, 2.2, '#FFD9A0');
     }
 
-    // lit shoe rack
+    // lit shoe display: oak cabinet with a back panel, LED under each shelf, pairs side by side
     const x0 = 1.55;
-    box([0.05, 1.3, 0.45], '#C7B08A', [x0, 0.65, -5.72]);
-    box([0.05, 1.3, 0.45], '#C7B08A', [x0 + 1.5, 0.65, -5.72]);
+    const RW = 1.55;
+    const RD = 0.46;
+    const rz = -5.95 + RD / 2;
+    const oak = '#C7B08A';
+    box([RW, 1.36, 0.03], '#2A1E17', [x0 + RW / 2, 0.68, -5.94]);
+    box([0.05, 1.36, RD], oak, [x0, 0.68, rz]);
+    box([0.05, 1.36, RD], oak, [x0 + RW, 0.68, rz]);
+    const shelfY = [0.04, 0.47, 0.9, 1.34];
+    shelfY.forEach((y, i) => {
+      box([RW, 0.04, RD], oak, [x0 + RW / 2, y, rz]);
+      if (i > 0) box([RW - 0.1, 0.012, 0.02], '', [x0 + RW / 2, y - 0.03, rz + RD / 2 - 0.04], { mat: glow('#FFE7BE'), ink: false, cast: false });
+    });
     const pal: [string, string][] = [
       ['#F4F2EE', '#D9443B'], ['#1E3A8A', '#F4F2EE'], ['#2A2A2E', '#F4F2EE'],
       ['#F4F2EE', '#2F5D7C'], ['#C8322E', '#F4F2EE'], ['#E9DCC4', '#3B2416'],
       ['#F4F2EE', '#141416'], ['#8A8F98', '#E9B44C'], ['#F4F2EE', '#4F8F5C'],
     ];
-    [0.05, 0.47, 0.89, 1.3].forEach((y, i) => {
-      box([1.5, 0.04, 0.45], '#C7B08A', [x0 + 0.75, y, -5.72]);
-      if (i > 0) box([1.42, 0.015, 0.02], '', [x0 + 0.75, y - 0.03, -5.52], { mat: glow('#FFF1C8'), ink: false });
-    });
-    const sneaker = (pos: V3, body: string, accent: string) => {
+    // one sneaker: sole, midsole, upper, toe box, collar, side stripe; toe points along local +x
+    const sneaker = (parent: THREE.Object3D, z: number, body: string, accent: string) => {
       const g = new THREE.Group();
-      g.position.set(...pos);
-      g.rotation.y = Math.PI / 2;
-      box([0.3, 0.04, 0.11], '#FFFFFF', [0, 0.02, 0], { parent: g });
-      box([0.19, 0.085, 0.1], body, [-0.04, 0.08, 0], { parent: g });
-      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon(body));
-      toe.scale.set(1.3, 0.9, 0.8);
-      toe.position.set(0.07, 0.04, 0);
+      g.position.z = z;
+      box([0.3, 0.025, 0.105], '#1B1C20', [0, 0.012, 0], { parent: g, ink: false });
+      box([0.3, 0.035, 0.11], '#FFFFFF', [0, 0.042, 0], { parent: g });
+      box([0.2, 0.08, 0.1], body, [-0.035, 0.1, 0], { parent: g });
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon(body));
+      toe.scale.set(1.45, 0.95, 0.85);
+      toe.position.set(0.07, 0.06, 0);
       g.add(toe);
-      box([0.05, 0.09, 0.105], accent, [-0.11, 0.09, 0], { parent: g });
-      scene.add(g);
+      box([0.07, 0.04, 0.09], '#1B1C20', [-0.07, 0.15, 0], { parent: g, ink: false });
+      box([0.14, 0.022, 0.104], accent, [-0.02, 0.09, 0], { parent: g, ink: false, rot: [0, 0, 0.25] });
+      box([0.05, 0.1, 0.106], accent, [-0.12, 0.1, 0], { parent: g });
+      parent.add(g);
     };
     for (let row = 0; row < 3; row++)
       for (let i = 0; i < 3; i++) {
         const [b, a] = pal[row * 3 + i];
-        sneaker([x0 + 0.28 + i * 0.47, 0.07 + row * 0.42, -5.68], b, a);
+        const pair = new THREE.Group();
+        pair.position.set(x0 + 0.27 + i * 0.5, shelfY[row] + 0.02, rz);
+        pair.rotation.y = -0.55; // angled so you see the profile and the toe
+        sneaker(pair, -0.065, b, a);
+        sneaker(pair, 0.065, b, a);
+        scene.add(pair);
       }
-    block(x0, x0 + 1.55, -5.95, -5.45);
+    // a cap and a little plant on top
+    ball(0.11, '#1E3A8A', [x0 + 0.35, 1.4, rz], [1, 0.55, 1]);
+    box([0.14, 0.012, 0.1], '#1E3A8A', [x0 + 0.47, 1.37, rz + 0.04], { ink: false });
+    cyl(0.07, 0.06, 0.12, '#E9E1D3', [x0 + 1.25, 1.42, rz]);
+    ball(0.11, '#4E7A5A', [x0 + 1.25, 1.55, rz], [1, 0.9, 1]);
+    block(x0, x0 + RW, -5.95, -5.45);
 
     // bookshelf
     const bx = 3.5;
@@ -627,6 +730,122 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
     box([0.26, 0.03, 0.1], '#F2E6D2', [-1.5, 0.015, 2.1], { rot: [0, -0.3, 0] });
     box([0.6, 0.06, 0.6], '#D9B07A', [0.6, 0.03, -4.4], { rot: [0, 0.3, 0] });
     for (const [x, z] of [[-3.8, 4.9], [-3.4, 5.1], [-4.2, 5.3]]) ball(0.07, '#F7F1E4', [x, 0.07, z]);
+  }
+
+  // ---------------------------------------------------------------- clothes lying around
+  {
+    const tee = new THREE.Shape();
+    tee.moveTo(-0.16, -0.3);
+    tee.lineTo(0.16, -0.3);
+    tee.lineTo(0.16, 0.12);
+    tee.lineTo(0.3, 0.04);
+    tee.lineTo(0.36, 0.16);
+    tee.lineTo(0.2, 0.3);
+    tee.lineTo(0.07, 0.3);
+    tee.quadraticCurveTo(0, 0.24, -0.07, 0.3);
+    tee.lineTo(-0.2, 0.3);
+    tee.lineTo(-0.36, 0.16);
+    tee.lineTo(-0.3, 0.04);
+    tee.lineTo(-0.16, 0.12);
+    tee.closePath();
+    const teeGeo = new THREE.ExtrudeGeometry(tee, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.01, bevelSegments: 2 });
+    const layFlat = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, rot: number, tilt = 0) => {
+      const m = new THREE.Mesh(geo, toon(color));
+      m.rotation.set(-Math.PI / 2 + tilt, 0, rot);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      ink(m, 40);
+      scene.add(m);
+      return m;
+    };
+    layFlat(teeGeo, '#E9E1D3', -2.95, 0.012, -0.55, 0.7); // white tee by the bed
+    layFlat(teeGeo, '#1F2A44', -4.2, 0.665, -2.55, -0.4); // navy tee tossed on the bed
+    layFlat(teeGeo, '#7A1F1F', 1.25, 0.012, 3.2, 2.2); // gym tee near the weights
+    const jeans = new THREE.Shape();
+    jeans.moveTo(-0.17, 0.42);
+    jeans.lineTo(0.17, 0.42);
+    jeans.lineTo(0.2, -0.42);
+    jeans.lineTo(0.04, -0.42);
+    jeans.lineTo(0, 0.04);
+    jeans.lineTo(-0.04, -0.42);
+    jeans.lineTo(-0.2, -0.42);
+    jeans.closePath();
+    const jeansGeo = new THREE.ExtrudeGeometry(jeans, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.01, bevelSegments: 2 });
+    layFlat(jeansGeo, '#3B5277', -2.5, 0.014, 0.35, -1.1);
+    layFlat(jeansGeo, '#BFA98A', -3.75, 0.655, -1.75, 1.35); // shorts-coloured chinos on the bed edge
+    // socks + a balled-up hoodie on the floor
+    for (const [x, z, r] of [[-2.2, -0.2, 0.3], [-2.05, -0.05, 1.6], [3.6, -4.6, 0.8]] as const) {
+      const sk = box([0.2, 0.025, 0.07], '#F4F2EE', [x, 0.013, z], { rot: [0, r, 0] });
+      sk.castShadow = false;
+    }
+    ball(0.22, '#4A4F58', [-0.9, 0.12, -4.4], [1.2, 0.55, 1]);
+    ball(0.15, '#4A4F58', [-0.72, 0.17, -4.32], [1, 0.6, 0.9]);
+  }
+
+  // ---------------------------------------------------------------- decor accessories
+  {
+    // pampas grass in a tall vase in the back-right corner
+    cyl(0.16, 0.12, 0.62, '#D8CDBB', [5.35, 0.31, -5.35], { seg: 20 });
+    const r = rand(41);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const tip: V3 = [5.35 + Math.cos(a) * (0.25 + r() * 0.2), 1.35 + r() * 0.45, -5.35 + Math.sin(a) * (0.25 + r() * 0.2)];
+      rod([5.35, 0.6, -5.35], tip, 0.006, '#B9A27E', scene, false);
+      ball(0.08, '#E8DCC2', tip, [0.7, 1.9, 0.7], { cast: false });
+    }
+    block(5.15, 5.6, -5.6, -5.1);
+    // wall clock on the back wall
+    const clock = new THREE.Group();
+    clock.position.set(0.95, 3.45, -5.93);
+    cyl(0.26, 0.26, 0.04, '#E9E1D3', [0, 0, 0.02], { parent: clock, rot: [Math.PI / 2, 0, 0], seg: 32 });
+    torus(0.26, 0.02, '#141519', [0, 0, 0.04], { parent: clock });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      box([0.012, i % 3 ? 0.03 : 0.06, 0.005], '#141519', [Math.sin(a) * 0.21, Math.cos(a) * 0.21, 0.045], { parent: clock, ink: false, rot: [0, 0, -a] });
+    }
+    const hourHand = box([0.016, 0.13, 0.006], '#141519', [0, 0.055, 0.05], { parent: clock, ink: false });
+    const minHand = box([0.012, 0.19, 0.006], '#C8322E', [0, 0.085, 0.055], { parent: clock, ink: false });
+    const hp = new THREE.Group();
+    const mp = new THREE.Group();
+    hp.position.z = 0;
+    clock.add(hp, mp);
+    hp.add(hourHand);
+    mp.add(minHand);
+    scene.add(clock);
+    anim.push(() => {
+      const d = new Date();
+      mp.rotation.z = -((d.getMinutes() + d.getSeconds() / 60) / 60) * Math.PI * 2;
+      hp.rotation.z = -(((d.getHours() % 12) + d.getMinutes() / 60) / 12) * Math.PI * 2;
+    });
+    // arc floor lamp by the bench
+    cyl(0.16, 0.18, 0.05, '#141519', [5.3, 0.025, 3.7]);
+    rod([5.3, 0.05, 3.7], [5.3, 1.7, 3.7], 0.02, '#C9A86A');
+    rod([5.3, 1.7, 3.7], [4.9, 1.95, 3.45], 0.02, '#C9A86A');
+    cyl(0.06, 0.2, 0.2, '#141519', [4.85, 1.85, 3.42], { seg: 16 });
+    ball(0.05, '#FFE2A6', [4.85, 1.76, 3.42], [1, 1, 1], { mat: glow('#FFE2A6'), cast: false });
+    warm(4.85, 1.6, 3.42, 1.3, 3.2, '#FFC27A');
+    block(5.1, 5.5, 3.5, 3.9);
+    // candles + a diffuser on the nightstand, a book stack on the floor
+    for (const [dz, hgt] of [[0.12, 0.1], [0.18, 0.07]] as const) {
+      cyl(0.03, 0.03, hgt, '#F4EEE2', [-5.78, 0.48 + hgt / 2, -3.7 + dz], { seg: 12 });
+      ball(0.015, '#FFC46B', [-5.78, 0.5 + hgt, -3.7 + dz], [1, 1.8, 1], { mat: glow('#FFC46B'), cast: false });
+    }
+    for (let i = 0; i < 4; i++) box([0.34 - i * 0.03, 0.06, 0.24], ['#2B2D32', '#C8322E', '#E9E1D3', '#2F5D7C'][i], [-1.95, 0.03 + i * 0.06, -4.55], { rot: [0, i * 0.15, 0] });
+    // framed records above the music corner gap
+    for (const [x, col] of [[-3.5, '#C8322E'], [-2.95, '#E9B44C']] as const) {
+      box([0.42, 0.42, 0.03], '#111214', [x, 1.12, -5.93]);
+      cyl(0.17, 0.17, 0.01, '#0B0B0D', [x, 1.12, -5.91], { rot: [Math.PI / 2, 0, 0], ink: false });
+      cyl(0.06, 0.06, 0.012, col, [x, 1.12, -5.905], { rot: [Math.PI / 2, 0, 0], ink: false });
+    }
+    // monstera by the window
+    cyl(0.2, 0.16, 0.36, '#2A2B2F', [-5.5, 0.18, 1.85]);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const leaf = ball(0.17, '#3E6B4A', [-5.5 + Math.cos(a) * 0.2, 0.62 + (i % 3) * 0.16, 1.85 + Math.sin(a) * 0.2], [1, 0.3, 0.7], { rot: [0.4 * Math.sin(a), a, 0.5] });
+      leaf.castShadow = true;
+    }
+    block(-5.75, -5.25, 1.6, 2.1);
   }
 
   // footballs
@@ -733,28 +952,83 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
     if (!p || Math.abs(p.x) > 6 || Math.abs(p.z) > 6) return null;
     return p.clone();
   };
-  const kick = () => fbVel.set(-1.4 - Math.random(), 2.4, -1.2 - Math.random());
+  // kick the ball away from wherever he's standing, with a little randomness
+  const kick = () => {
+    let dx = football.position.x - headV.x;
+    let dz = football.position.z - headV.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.05 || d > 3) {
+      const a = Math.random() * Math.PI * 2;
+      dx = Math.cos(a);
+      dz = Math.sin(a);
+    } else {
+      dx /= d;
+      dz /= d;
+    }
+    const a = (Math.random() - 0.5) * 0.7;
+    const cx = dx * Math.cos(a) - dz * Math.sin(a);
+    const cz = dx * Math.sin(a) + dz * Math.cos(a);
+    const sp = 3.2 + Math.random() * 1.4;
+    fbVel.set(cx * sp, 1.4 + Math.random() * 1.2, cz * sp);
+  };
+  const BALL_R = 0.16;
+  const rollAxis = new THREE.Vector3();
+  const prevBall = new THREE.Vector3();
 
   // ---------------------------------------------------------------- tick
   let frameN = 0;
   const tick = (t: number, dt: number) => {
     anim.forEach((f) => f(t, dt));
-    if (fbVel.lengthSq() > 1e-4 || football.position.y > 0.161) {
+    if (fbVel.lengthSq() > 1e-4 || football.position.y > BALL_R + 0.001) {
+      prevBall.copy(football.position);
       fbVel.y -= 9.8 * dt;
       football.position.addScaledVector(fbVel, dt);
-      if (football.position.y < 0.16) {
-        football.position.y = 0.16;
-        fbVel.y = Math.abs(fbVel.y) > 0.6 ? -fbVel.y * 0.55 : 0;
-        fbVel.x *= 0.9;
-        fbVel.z *= 0.9;
+      const grounded = football.position.y <= BALL_R + 0.001;
+      if (football.position.y < BALL_R) {
+        football.position.y = BALL_R;
+        fbVel.y = Math.abs(fbVel.y) > 0.7 ? -fbVel.y * 0.5 : 0;
+        fbVel.x *= 0.88;
+        fbVel.z *= 0.88;
       }
+      if (grounded) {
+        const f = Math.pow(0.3, dt); // rolling friction
+        fbVel.x *= f;
+        fbVel.z *= f;
+      }
+      // bounce off walls
       for (const k of ['x', 'z'] as const) {
-        if (football.position[k] > 5.7 || football.position[k] < -5.7) fbVel[k] *= -0.7;
-        football.position[k] = THREE.MathUtils.clamp(football.position[k], -5.7, 5.7);
+        if (football.position[k] < -5.8 + BALL_R) {
+          football.position[k] = -5.8 + BALL_R;
+          fbVel[k] = Math.abs(fbVel[k]) * 0.6;
+        }
+        if (football.position[k] > 6 - BALL_R) {
+          football.position[k] = 6 - BALL_R;
+          fbVel[k] = -Math.abs(fbVel[k]) * 0.6;
+        }
       }
-      football.rotation.z -= (fbVel.x * dt) / 0.16;
-      football.rotation.x += (fbVel.z * dt) / 0.16;
-      if (football.position.y <= 0.161 && Math.hypot(fbVel.x, fbVel.z) < 0.05) fbVel.set(0, 0, 0);
+      // bounce off furniture footprints (low enough to hit)
+      if (football.position.y < 0.9) {
+        for (const b of obstacles) {
+          const p = football.position;
+          if (p.x > b.x0 - BALL_R && p.x < b.x1 + BALL_R && p.z > b.z0 - BALL_R && p.z < b.z1 + BALL_R) {
+            const wasInX = prevBall.x > b.x0 - BALL_R && prevBall.x < b.x1 + BALL_R;
+            if (!wasInX) {
+              p.x = prevBall.x;
+              fbVel.x *= -0.55;
+            } else {
+              p.z = prevBall.z;
+              fbVel.z *= -0.55;
+            }
+          }
+        }
+      }
+      // roll about the axis perpendicular to travel
+      const sp = Math.hypot(fbVel.x, fbVel.z);
+      if (sp > 1e-3) {
+        rollAxis.set(fbVel.z, 0, -fbVel.x).normalize();
+        football.rotateOnWorldAxis(rollAxis, (sp * dt) / BALL_R);
+      }
+      if (grounded && sp < 0.06 && Math.abs(fbVel.y) < 0.01) fbVel.set(0, 0, 0);
     }
     if (frameN++ % 2 === 0 && screenCtx && screenTex) {
       T.drawScreen(screenCtx, 1024, 640, t, deskLive, performance.now() / 1000 - liveSince);

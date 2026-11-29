@@ -1070,3 +1070,212 @@ function drawLogin(c: CanvasRenderingContext2D, w: number, h: number, t: number,
   c.fillText(ready ? 'CLICK OR PRESS E TO LOG IN' : 'ENTERING CREDENTIALS…', pw / 2, 566);
   c.textAlign = 'left';
 }
+
+// ---------------------------------------------------------------- comic-panel rug (original artwork)
+function halftone(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, bg: string, dot: string, step = 16, r = 4) {
+  c.fillStyle = bg;
+  c.fillRect(x, y, w, h);
+  c.fillStyle = dot;
+  for (let yy = y + step / 2, row = 0; yy < y + h; yy += step, row++)
+    for (let xx = x + (row % 2 ? step / 2 : 0) + step / 2; xx < x + w; xx += step) {
+      c.beginPath();
+      c.arc(xx, yy, r, 0, Math.PI * 2);
+      c.fill();
+    }
+}
+function burst(c: CanvasRenderingContext2D, cx: number, cy: number, r1: number, r2: number, n: number, fill: string) {
+  c.beginPath();
+  for (let i = 0; i <= n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2;
+    const r = i % 2 ? r1 : r2;
+    c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+  c.lineWidth = 6;
+  c.strokeStyle = '#141414';
+  c.stroke();
+}
+function comicWord(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, rot = 0) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.font = `${size}px ${DISPLAY}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.lineJoin = 'round';
+  c.lineWidth = size * 0.16;
+  c.strokeStyle = '#141414';
+  c.strokeText(text, 0, 0);
+  c.fillStyle = fill;
+  c.fillText(text, 0, 0);
+  c.restore();
+}
+export function comicRugTex() {
+  return makeTex(1024, 768, (c, w, h) => {
+    const RED2 = '#C8281E';
+    const CREAM2 = '#EADBC0';
+    const INK2 = '#141414';
+    c.fillStyle = INK2;
+    c.fillRect(0, 0, w, h);
+    const panels: [number, number, number, number, (x: number, y: number, pw: number, ph: number) => void][] = [
+      [0, 0, 400, 300, (x, y, pw, ph) => {
+        halftone(c, x, y, pw, ph, RED2, 'rgba(0,0,0,0.25)', 18, 5);
+        burst(c, x + pw / 2, y + ph / 2, 80, 140, 12, '#F5C542');
+        comicWord(c, 'BOOM!', x + pw / 2, y + ph / 2, 92, RED2, -0.12);
+      }],
+      [400, 0, 624, 190, (x, y, pw, ph) => {
+        halftone(c, x, y, pw, ph, CREAM2, 'rgba(200,40,30,0.35)', 14, 3.5);
+        // motion lines and a speeding wheel
+        c.strokeStyle = INK2;
+        c.lineWidth = 5;
+        for (let i = 0; i < 7; i++) {
+          c.beginPath();
+          c.moveTo(x + 30, y + 30 + i * 22);
+          c.lineTo(x + 260 + (i % 3) * 30, y + 30 + i * 22);
+          c.stroke();
+        }
+        c.beginPath();
+        c.arc(x + 420, y + ph / 2, 70, 0, Math.PI * 2);
+        c.lineWidth = 14;
+        c.stroke();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          c.beginPath();
+          c.moveTo(x + 420, y + ph / 2);
+          c.lineTo(x + 420 + Math.cos(a) * 64, y + ph / 2 + Math.sin(a) * 64);
+          c.lineWidth = 4;
+          c.stroke();
+        }
+        comicWord(c, 'VROOM', x + 545, y + 60, 54, '#FFFFFF', 0.15);
+      }],
+      [400, 190, 360, 260, (x, y, pw, ph) => {
+        halftone(c, x, y, pw, ph, '#2B2B2E', 'rgba(255,255,255,0.12)', 16, 4);
+        c.fillStyle = RED2;
+        c.save();
+        c.translate(x + pw / 2, y + ph / 2);
+        c.rotate(-0.08);
+        c.fillRect(-150, -58, 300, 116);
+        c.lineWidth = 8;
+        c.strokeStyle = CREAM2;
+        c.strokeRect(-150, -58, 300, 116);
+        c.restore();
+        comicWord(c, '0BIT', x + pw / 2, y + ph / 2 + 4, 110, '#FFFFFF', -0.08);
+      }],
+      [760, 190, 264, 260, (x, y, pw, ph) => {
+        halftone(c, x, y, pw, ph, RED2, 'rgba(0,0,0,0.3)', 12, 3);
+        c.fillStyle = INK2;
+        c.beginPath();
+        c.moveTo(x + 40, y + 30);
+        c.lineTo(x + 150, y + 30);
+        c.lineTo(x + 110, y + 120);
+        c.lineTo(x + 190, y + 120);
+        c.lineTo(x + 70, y + 240);
+        c.lineTo(x + 100, y + 150);
+        c.lineTo(x + 30, y + 150);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#F5C542';
+        c.fill();
+        c.lineWidth = 6;
+        c.strokeStyle = INK2;
+        c.stroke();
+      }],
+      [0, 300, 400, 468, (x, y, pw, ph) => {
+        halftone(c, x, y, pw, ph, CREAM2, 'rgba(20,20,20,0.18)', 18, 5);
+        // speech bubble
+        c.fillStyle = '#FFFFFF';
+        c.beginPath();
+        c.ellipse(x + 200, y + 150, 160, 90, 0, 0, Math.PI * 2);
+        c.fill();
+        c.lineWidth = 7;
+        c.strokeStyle = INK2;
+        c.stroke();
+        c.beginPath();
+        c.moveTo(x + 150, y + 228);
+        c.lineTo(x + 110, y + 300);
+        c.lineTo(x + 200, y + 236);
+        c.fillStyle = '#FFFFFF';
+        c.fill();
+        c.stroke();
+        comicWord(c, 'SHIP IT!', x + 200, y + 150, 66, RED2);
+        // football
+        c.beginPath();
+        c.arc(x + 260, y + 370, 62, 0, Math.PI * 2);
+        c.fillStyle = '#FFFFFF';
+        c.fill();
+        c.lineWidth = 7;
+        c.stroke();
+        c.fillStyle = INK2;
+        c.beginPath();
+        for (let i = 0; i < 5; i++) {
+          const a = -Math.PI / 2 + (i / 5) * Math.PI * 2;
+          c.lineTo(x + 260 + Math.cos(a) * 24, y + 370 + Math.sin(a) * 24);
+        }
+        c.fill();
+      }],
+      [400, 450, 300, 318, (x, y, pw, ph) => {
+        halftone(c, x, y, pw, ph, '#F5C542', 'rgba(200,40,30,0.35)', 16, 5);
+        burst(c, x + pw / 2, y + ph / 2, 70, 120, 14, RED2);
+        comicWord(c, 'POW!', x + pw / 2, y + ph / 2, 84, '#FFFFFF', 0.1);
+      }],
+      [700, 450, 324, 318, (x, y, pw, ph) => {
+        halftone(c, x, y, pw, ph, RED2, 'rgba(0,0,0,0.28)', 14, 4);
+        c.fillStyle = INK2;
+        c.fillRect(x + 30, y + 40, pw - 60, 150);
+        c.font = `600 24px ${MONO}`;
+        c.fillStyle = '#7CFFB2';
+        ['$ deploy --prod', '> 200 OK', '> bugs: -80%'].forEach((l, i) => c.fillText(l, x + 50, y + 90 + i * 34));
+        comicWord(c, 'KA-CHUNK', x + pw / 2, y + 250, 52, '#FFFFFF', -0.1);
+      }],
+    ];
+    for (const [x, y, pw, ph, draw] of panels) {
+      c.save();
+      c.beginPath();
+      c.rect(x + 6, y + 6, pw - 12, ph - 12);
+      c.clip();
+      draw(x + 6, y + 6, pw - 12, ph - 12);
+      c.restore();
+    }
+    // worn edge
+    c.strokeStyle = '#7A1C16';
+    c.lineWidth = 14;
+    c.strokeRect(7, 7, w - 14, h - 14);
+  });
+}
+
+// ---------------------------------------------------------------- desk monitor: editor + terminal split
+export function monitorTex() {
+  return makeTex(960, 540, (c, w, h) => {
+    c.fillStyle = '#0B1220';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#121B2C';
+    c.fillRect(0, 0, 200, h);
+    c.font = `500 18px ${MONO}`;
+    ['src/', '  policy/', '  enroll/', '  api/', 'tests/', 'Dockerfile', 'pom.xml'].forEach((l, i) => {
+      c.fillStyle = i === 1 ? '#FF7A85' : '#8B97A5';
+      c.fillText(l, 18, 40 + i * 30);
+    });
+    const cols = ['#FF7A85', '#7DD3FC', '#ECE8E1', '#A5E3B0', '#F5C542'];
+    const r = rng(11);
+    for (let i = 0; i < 12; i++) {
+      let x = 230 + (i % 4) * 22;
+      for (let j = 0; j < 4; j++) {
+        const len = 30 + r() * 120;
+        c.fillStyle = cols[Math.floor(r() * cols.length)];
+        c.fillRect(x, 30 + i * 26, len, 12);
+        x += len + 12;
+      }
+    }
+    c.fillStyle = '#05080F';
+    c.fillRect(200, 360, w - 200, h - 360);
+    c.font = `600 20px ${MONO}`;
+    c.fillStyle = '#17E3A6';
+    c.fillText('✓ 214 tests passed', 222, 400);
+    c.fillStyle = '#8B97A5';
+    c.fillText('$ docker compose up -d', 222, 436);
+    c.fillStyle = RED;
+    c.fillText('kalyan@0bit:~$ _', 222, 472);
+  });
+}

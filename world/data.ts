@@ -127,7 +127,7 @@ export const PROFILE = {
   name: 'Kalyan Thiagarajan Manivannan',
   short: 'Kalyan',
   handle: '0bit07',
-  role: 'Backend & Full-Stack Software Engineer',
+  role: 'Software Developer · Java & Python',
   location: 'Chennai, Tamil Nadu, India',
   relocation: 'Open to relocation',
   email: 'kalyanthiagarajanm@gmail.com',

@@ -8,7 +8,7 @@ import { CHAR_HEIGHT, PROFILE, SPAWN, STATIONS } from './data';
 import { createRoom, ISO_DIR, type Room } from './three/scene';
 import { loadCharacter, type CutOut } from './sprite';
 import { buildGrid, blocked, findPath, type Grid } from './pathfind';
-import { LoFi, TRACKS } from './music';
+import { Playlist, SONGS } from './song';
 
 type Phase = 'intro' | 'entering' | 'room' | 'pov-in' | 'computer' | 'pov-out';
 
@@ -34,7 +34,8 @@ export function Experience() {
   const labelRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const barRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const introRef = useRef<HTMLDivElement>(null);
-  const lofi = useRef<LoFi | null>(null);
+  const music = useRef<Playlist | null>(null);
+  const [songIdx, setSongIdx] = useState(0);
 
   const [sprites, setSprites] = useState<{ full: CutOut; bust: CutOut } | null>(null);
   const [ready, setReady] = useState(false);
@@ -46,7 +47,6 @@ export function Experience() {
   const [tab, setTab] = useState<TabId>('profile');
   const [menu, setMenu] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [track, setTrack] = useState(0);
 
   const phaseRef = useRef<Phase>('intro');
   phaseRef.current = phase;
@@ -341,10 +341,15 @@ export function Experience() {
         introRef.current.style.visibility = o <= 0 ? 'hidden' : 'visible';
         introRef.current.style.setProperty('--k', String(intro.current.v));
       }
-      if (lofi.current) {
-        lofi.current.levels(bars);
+      {
+        const gen = music.current?.playing;
+        if (gen) music.current!.levels(bars);
         barRefs.current.forEach((b, i) => {
-          if (b) b.style.transform = `scaleY(${lofi.current!.playing ? 0.25 + (bars[(i * 2 + 1) % 32] / 255) * 1.1 : 0.25 + Math.abs(Math.sin(i * 1.7)) * 0.25})`;
+          if (!b) return;
+          const v = gen
+            ? 0.25 + (bars[(i * 2 + 1) % 32] / 255) * 1.1
+            : 0.25 + Math.abs(Math.sin(i * 1.7)) * 0.25;
+          b.style.transform = `scaleY(${v})`;
         });
       }
 
@@ -434,17 +439,23 @@ export function Experience() {
     if (h !== hover) setHover(h);
   };
 
+  const getMusic = () => {
+    if (!music.current) {
+      const m = new Playlist(SONGS);
+      m.onChange = () => {
+        setPlaying(m.playing);
+        setSongIdx(m.index);
+      };
+      music.current = m;
+    }
+    return music.current;
+  };
   const toggleMusic = () => {
-    if (!lofi.current) lofi.current = new LoFi();
-    if (lofi.current.playing) lofi.current.pause();
-    else lofi.current.play();
-    setPlaying(lofi.current.playing);
+    const m = getMusic();
+    if (m.playing) m.pause();
+    else m.play();
   };
-  const skip = (d: 1 | -1) => {
-    if (!lofi.current) lofi.current = new LoFi();
-    lofi.current.skip(d);
-    setTrack(lofi.current.track);
-  };
+  const skip = (d: 1 | -1) => getMusic().skip(d);
 
   const inRoom = phase === 'room';
   const station = near >= 0 ? STATIONS[near] : null;
@@ -566,12 +577,12 @@ export function Experience() {
         <button onClick={() => skip(1)} aria-label="Next track">
           <SkipForward size={18} fill="currentColor" />
         </button>
-        <div className="wave" title={TRACKS[track].name}>
+        <div className="wave" title={SONGS[songIdx].name}>
           {Array.from({ length: 14 }, (_, i) => (
             <span key={i} ref={(el) => (barRefs.current[i] = el)} />
           ))}
         </div>
-        <div className="track">{TRACKS[track].name}</div>
+        <div className="track">{SONGS[songIdx].name}</div>
       </div>
 
       {/* intro */}
@@ -580,7 +591,7 @@ export function Experience() {
           <div className="intro-copy">
             <div className="intro-hi">Hey, I'm</div>
             <h1>Kalyan.</h1>
-            <p className="intro-role">Backend engineer at ManageEngine (Zoho). Java, Python and distributed systems.</p>
+            <p className="intro-role">Backend Engineer. Java, Python and distributed systems.</p>
             <p className="intro-body">This is my room. It's a little messy, but everything I love is in here. Walk around, poke at things, and check the laptop for the work.</p>
             <button className="intro-cta" onClick={enter}>
               Step inside <ArrowRight size={18} />

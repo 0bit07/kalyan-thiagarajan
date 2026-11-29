@@ -170,7 +170,7 @@ function CountUp({ value }: { value: string }) {
 function ProfileTab({ go }: { go: (t: TabId) => void }) {
   return (
     <>
-      <Title kicker="01 · AGENT PROFILE">Backend engineer who ships</Title>
+      <Title kicker="01 · AGENT PROFILE">Builds systems that ship</Title>
       <motion.p variants={item} className="lead">
         {PROFILE.summary}
       </motion.p>
