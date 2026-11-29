@@ -1,128 +1,82 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { AnimatePresence, motion } from 'motion/react';
-import { Character, CHAR_VB, type Pose } from './Character';
-import { Hud } from './Hud';
-import { Intro } from './Intro';
-import { Computer } from './Computer';
+import { Menu, X, SkipBack, SkipForward, Play, Pause, Download, ArrowRight } from 'lucide-react';
+import { Computer, type TabId } from './Computer';
 import { Loader } from './Loader';
-import { CHAR_HEIGHT, STATIONS, type V3 } from './data';
-import { createRoom, SCREEN, type Room } from './three/scene';
+import { CHAR_HEIGHT, PROFILE, SPAWN, STATIONS } from './data';
+import { createRoom, ISO_DIR, type Room } from './three/scene';
+import { loadCharacter, type CutOut } from './sprite';
+import { buildGrid, blocked, findPath, type Grid } from './pathfind';
+import { LoFi, TRACKS } from './music';
 
-// ---- scroll timeline ------------------------------------------------------
-const N = STATIONS.length - 1;
-const INTRO_A = 0.045; // close-up → wide reveal
-const SPAWN_ARRIVE = 0.09; // wide → first stop
-const FIRST_DWELL_END = 0.12;
-const SEG = (1 - FIRST_DWELL_END) / N;
-const WALK_SHARE = 0.55;
+type Phase = 'intro' | 'entering' | 'room' | 'pov-in' | 'computer' | 'pov-out';
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (t: number) => t * t * (3 - 2 * t);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
+const SCREEN_UP = new THREE.Vector3(-1, 0, -1).normalize();
+const SPEED = 2.7;
 
-type Key = { p: number; v: number[] };
-function interp(keys: Key[], p: number) {
-  for (let i = 0; i < keys.length - 1; i++) {
-    const a = keys[i];
-    const b = keys[i + 1];
-    if (p <= b.p) {
-      const t = smooth(clamp((p - a.p) / (b.p - a.p || 1)));
-      return a.v.map((x, k) => lerp(x, b.v[k], t));
-    }
-  }
-  return keys[keys.length - 1].v;
-}
-
-const CHAR_KEYS: Key[] = (() => {
-  const k: Key[] = [
-    { p: 0, v: STATIONS[0].feet },
-    { p: FIRST_DWELL_END, v: STATIONS[0].feet },
-  ];
-  for (let i = 1; i <= N; i++) {
-    const p0 = FIRST_DWELL_END + (i - 1) * SEG;
-    k.push({ p: p0 + SEG * WALK_SHARE, v: STATIONS[i].feet });
-    k.push({ p: p0 + SEG, v: STATIONS[i].feet });
-  }
-  return k;
-})();
-
-function buildCamKeys(aspect: number): Key[] {
-  const portrait = aspect < 1;
-  const pull = portrait ? 1.65 : aspect < 1.3 ? 1.2 : 1;
-  const station = (i: number) => {
-    const s = STATIONS[i];
-    const look = new THREE.Vector3(...s.look);
-    const pos = new THREE.Vector3(...s.cam).sub(look).multiplyScalar(pull).add(look);
-    return [...pos.toArray(), ...look.toArray()];
-  };
-  const s0 = STATIONS[0];
-  const head = new THREE.Vector3(s0.feet[0], 1.56, s0.feet[2]);
-  const dir = new THREE.Vector3(...s0.cam).sub(head).setY(0).normalize();
-  const cPos = head.clone().addScaledVector(dir, portrait ? 1.9 : 1.45).add(new THREE.Vector3(0, 0.08, 0));
-  const fwd = head.clone().sub(cPos).normalize();
-  const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
-  const cLook = portrait ? head.clone().add(new THREE.Vector3(0, -0.28, 0)) : head.clone().addScaledVector(right, -0.42);
-  const wLook = new THREE.Vector3(0, 0.6, -0.8);
-  const wDir = new THREE.Vector3(0.12, 0.55, 1).normalize();
-  const wDist = 16.5 * Math.max(1, Math.pow(1.6 / aspect, 0.85));
-  const wPos = wLook.clone().addScaledVector(wDir, wDist);
-
-  const k: Key[] = [
-    { p: 0, v: [...cPos.toArray(), ...cLook.toArray()] },
-    { p: INTRO_A, v: [...wPos.toArray(), ...wLook.toArray()] },
-    { p: SPAWN_ARRIVE, v: station(0) },
-    { p: FIRST_DWELL_END, v: station(0) },
-  ];
-  for (let i = 1; i <= N; i++) {
-    const p0 = FIRST_DWELL_END + (i - 1) * SEG;
-    k.push({ p: p0 + SEG * WALK_SHARE, v: station(i) });
-    k.push({ p: p0 + SEG, v: station(i) });
-  }
-  return k;
-}
-
-function stationP(i: number) {
-  if (i <= 0) return 0.105;
-  if (i >= N) return 1;
-  return FIRST_DWELL_END + (i - 1) * SEG + SEG * 0.8;
-}
-
-type Phase = 'room' | 'pov-in' | 'computer' | 'pov-out';
+const NAV: { label: string; tab: TabId }[] = [
+  { label: 'Work', tab: 'career' },
+  { label: 'Projects', tab: 'contracts' },
+  { label: 'About', tab: 'profile' },
+  { label: 'Contact', tab: 'comms' },
+];
 
 export function Experience() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const charRef = useRef<HTMLDivElement>(null);
-  const anchorRef = useRef<HTMLDivElement>(null);
-  const introRef = useRef<HTMLDivElement>(null);
-  const dotRef = useRef<HTMLDivElement>(null);
   const roomRef = useRef<Room | null>(null);
+  const gridRef = useRef<Grid | null>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const labelRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const barRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const introRef = useRef<HTMLDivElement>(null);
+  const lofi = useRef<LoFi | null>(null);
 
-  const [loaded, setLoaded] = useState(false);
+  const [sprites, setSprites] = useState<{ full: CutOut; bust: CutOut } | null>(null);
   const [ready, setReady] = useState(false);
-  const [pose, setPose] = useState<Pose>('wave');
-  const [facing, setFacing] = useState<1 | -1>(1);
-  const [active, setActive] = useState(0);
-  const [reached, setReached] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [phase, setPhase] = useState<Phase>('intro');
+  const [near, setNear] = useState(-1);
   const [walking, setWalking] = useState(false);
-  const [phase, setPhase] = useState<Phase>('room');
-  const [inIntro, setInIntro] = useState(true);
   const [hover, setHover] = useState(false);
+  const [tab, setTab] = useState<TabId>('profile');
+  const [menu, setMenu] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [track, setTrack] = useState(0);
 
-  const sp = useRef(0);
-  const pov = useRef({ v: 0, from: 0, to: 0, start: 0, dur: 1300 });
-  const phaseRef = useRef<Phase>('room');
+  const phaseRef = useRef<Phase>('intro');
   phaseRef.current = phase;
-  const activeRef = useRef(0);
-  activeRef.current = active;
+  const nearRef = useRef(-1);
+  nearRef.current = near;
+
+  // movement state
+  const pos = useRef(new THREE.Vector2(SPAWN[0], SPAWN[1]));
+  const path = useRef<[number, number][]>([]);
+  const keys = useRef(new Set<string>());
+  const pov = useRef({ v: 0, from: 0, to: 0, start: 0, dur: 1200 });
+  const intro = useRef({ v: 0, start: 0 });
+  const userZoom = useRef(typeof window !== 'undefined' && window.innerWidth < window.innerHeight ? 1.7 : 2.1);
 
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+
+  useEffect(() => {
+    loadCharacter().then(setSprites);
+  }, []);
+
+  const enter = useCallback(() => {
+    if (phaseRef.current !== 'intro') return;
+    intro.current.start = performance.now();
+    setPhase('entering');
+    phaseRef.current = 'entering';
+  }, []);
 
   const startPov = useCallback(
     (to: 0 | 1) => {
-      pov.current = { v: pov.current.v, from: pov.current.v, to, start: performance.now(), dur: reduced ? 1 : to ? 1500 : 1100 };
+      pov.current = { v: pov.current.v, from: pov.current.v, to, start: performance.now(), dur: reduced ? 1 : to ? 2300 : 1000 };
       const ph: Phase = to ? 'pov-in' : 'pov-out';
       setPhase(ph);
       phaseRef.current = ph;
@@ -130,250 +84,348 @@ export function Experience() {
     [reduced],
   );
 
-  const openComputer = useCallback(() => {
-    if (phaseRef.current !== 'room') return;
-    if (sp.current < 0.97) {
-      window.scrollTo(0, maxScroll());
-      sp.current = 1;
-    }
-    document.documentElement.classList.add('locked');
-    startPov(1);
-  }, [startPov]);
+  const openComputer = useCallback(
+    (t: TabId = 'profile') => {
+      setTab(t);
+      setMenu(false);
+      if (phaseRef.current === 'intro' || phaseRef.current === 'entering') {
+        intro.current.v = 1;
+        phaseRef.current = 'room';
+      }
+      if (phaseRef.current !== 'room') return;
+      path.current = [];
+      startPov(1);
+    },
+    [startPov],
+  );
 
   const closeComputer = useCallback(() => {
-    if (phaseRef.current !== 'computer') return;
-    startPov(0);
+    if (phaseRef.current === 'computer') startPov(0);
   }, [startPov]);
 
-  const jumpTo = useCallback((i: number) => {
-    if (phaseRef.current !== 'room') return;
-    window.scrollTo({ top: stationP(i) * maxScroll(), behavior: 'auto' });
+  const walkTo = useCallback((x: number, z: number) => {
+    const g = gridRef.current;
+    if (!g) return;
+    path.current = findPath(g, pos.current.x, pos.current.y, x, z);
   }, []);
+
+  const goStation = useCallback(
+    (i: number) => {
+      if (phaseRef.current === 'intro') enter();
+      const s = STATIONS[i];
+      walkTo(s.feet[0], s.feet[1]);
+    },
+    [enter, walkTo],
+  );
 
   // ---- three.js + main loop -----------------------------------------------
   useEffect(() => {
-    let raf = 0;
-    let disposed = false;
-    let cleanupExtra = () => {};
-    let camKeys: Key[] = [];
+    if (!sprites || !canvasRef.current) return;
+    const room = createRoom(canvasRef.current, sprites.full, CHAR_HEIGHT);
+    roomRef.current = room;
+    gridRef.current = buildGrid(room.obstacles);
     let W = 0;
     let H = 0;
+    const onResize = () => {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      room.resize(W, H);
+    };
+    onResize();
+    window.addEventListener('resize', onResize);
+    setReady(true);
 
-    const fonts = ['40px Anton', '600 30px "Chakra Petch"', '700 30px "Chakra Petch"', '500 20px "JetBrains Mono"', '600 20px "JetBrains Mono"'];
-    Promise.all(fonts.map((f) => document.fonts.load(f).catch(() => null))).then(() => {
-      if (disposed || !canvasRef.current) return;
-      const room = createRoom(canvasRef.current);
-      roomRef.current = room;
-      const onResize = () => {
-        W = window.innerWidth;
-        H = window.innerHeight;
-        room.resize(W, H);
-        camKeys = buildCamKeys(W / H);
-      };
-      onResize();
-      window.addEventListener('resize', onResize);
-      setReady(true);
+    const camTarget = new THREE.Vector3(SPAWN[0], 1.05, SPAWN[1]);
+    let camZoom = userZoom.current;
+    const v3 = new THREE.Vector3();
+    const tgt = new THREE.Vector3();
+    const tmp = new THREE.Vector3();
+    const camDir = new THREE.Vector3();
+    const bars = new Uint8Array(new ArrayBuffer(32));
+    let last = performance.now();
+    let walkPhase = 0;
+    let facing: 1 | -1 = 1;
+    let curNear = -1;
+    let curWalking = false;
+    let deskLive = false;
+    let raf = 0;
 
-      const camPos = new THREE.Vector3();
-      const camLook = new THREE.Vector3();
-      const feet = new THREE.Vector3();
-      const head = new THREE.Vector3();
-      const tmp = new THREE.Vector3();
-      const tmp2 = new THREE.Vector3();
-      const lookV = new THREE.Vector3();
+    const toScreen = (v: THREE.Vector3) => {
+      tmp.copy(v).project(room.camera);
+      return { x: (tmp.x + 1) * 0.5 * W, y: (1 - tmp.y) * 0.5 * H };
+    };
 
-      let lastT = performance.now();
-      const prevFeet = new THREE.Vector3(...STATIONS[0].feet);
-      let prevSX = 0;
-      let lastMove = 0;
-      let curWalking = false;
-      let curFacing: 1 | -1 = 1;
-      let curActive = 0;
-      let curReached = 0;
-      let curPose: Pose = 'wave';
-      let curIntro = true;
-      let deskLive = false;
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const t = now / 1000;
+      const ph = phaseRef.current;
+      const g = gridRef.current!;
+      const p = pos.current;
 
-      const toScreen = (v: THREE.Vector3) => {
-        tmp2.copy(v).project(room.camera);
-        return { x: (tmp2.x + 1) * 0.5 * W, y: (1 - tmp2.y) * 0.5 * H, behind: tmp2.z > 1 };
-      };
-
-      const frame = (now: number) => {
-        const dt = Math.min(100, now - lastT);
-        lastT = now;
-        const t = now / 1000;
-
-        const target = phaseRef.current === 'room' ? clamp(window.scrollY / maxScroll()) : sp.current;
-        const k = reduced ? 1 : 1 - Math.pow(1 - 0.085, dt / 16.67);
-        sp.current += (target - sp.current) * k;
-        if (Math.abs(target - sp.current) < 1e-5) sp.current = target;
-        const p = sp.current;
-
-        const nowIntro = p < 0.04;
-        if (nowIntro !== curIntro) {
-          curIntro = nowIntro;
-          setInIntro(nowIntro);
-        }
-
-        // character position
-        const fv = interp(CHAR_KEYS, p);
-        feet.set(fv[0], fv[1], fv[2]);
-        const moved = feet.distanceTo(prevFeet);
-        prevFeet.copy(feet);
-        if (moved > 0.0015) lastMove = now;
-        const isWalking = now - lastMove < 140;
-        if (isWalking !== curWalking) {
-          curWalking = isWalking;
-          setWalking(isWalking);
-        }
-
-        let idx = 0;
-        let best = Infinity;
-        STATIONS.forEach((s, i) => {
-          const d = Math.hypot(s.feet[0] - feet.x, s.feet[2] - feet.z);
-          if (d < best) {
-            best = d;
-            idx = i;
+      // --- movement
+      let mx = 0;
+      let mz = 0;
+      if (ph === 'room') {
+        const k = keys.current;
+        const up = +(k.has('w') || k.has('arrowup')) - +(k.has('s') || k.has('arrowdown'));
+        const right = +(k.has('d') || k.has('arrowright')) - +(k.has('a') || k.has('arrowleft'));
+        if (up || right) {
+          path.current = [];
+          const dx = SCREEN_UP.x * up + SCREEN_RIGHT.x * right;
+          const dz = SCREEN_UP.z * up + SCREEN_RIGHT.z * right;
+          const l = Math.hypot(dx, dz);
+          mx = (dx / l) * SPEED * dt;
+          mz = (dz / l) * SPEED * dt;
+        } else if (path.current.length) {
+          const [tx, tz] = path.current[0];
+          const dx = tx - p.x;
+          const dz = tz - p.y;
+          const d = Math.hypot(dx, dz);
+          const step = SPEED * dt;
+          if (d <= step) {
+            mx = dx;
+            mz = dz;
+            path.current.shift();
+          } else {
+            mx = (dx / d) * step;
+            mz = (dz / d) * step;
           }
+        }
+      }
+      const ox = p.x;
+      const oz = p.y;
+      if (mx && !blocked(g, p.x + mx, p.y)) p.x += mx;
+      if (mz && !blocked(g, p.x, p.y + mz)) p.y += mz;
+      const vx = p.x - ox;
+      const vz = p.y - oz;
+      const moving = Math.hypot(vx, vz) > 1e-4;
+      if (mx || mz) if (!moving) path.current = [];
+      if (moving) {
+        walkPhase += Math.hypot(vx, vz) * 7.2; // stride tied to distance so feet don't slide
+        const s = vx * SCREEN_RIGHT.x + vz * SCREEN_RIGHT.z;
+        if (Math.abs(s) > 1e-4) facing = s > 0 ? 1 : -1;
+      }
+      if (moving !== curWalking) {
+        curWalking = moving;
+        setWalking(moving);
+      }
+
+      // --- nearest station
+      let idx = -1;
+      let best = 1.15;
+      STATIONS.forEach((s, i) => {
+        const d = Math.hypot(s.feet[0] - p.x, s.feet[1] - p.y);
+        if (d < best) {
+          best = d;
+          idx = i;
+        }
+      });
+      if (idx !== curNear) {
+        curNear = idx;
+        setNear(idx);
+      }
+      if (idx >= 0 && !moving) {
+        const a = STATIONS[idx].anchor;
+        const s = (a[0] - p.x) * SCREEN_RIGHT.x + (a[2] - p.y) * SCREEN_RIGHT.z;
+        facing = s >= 0 ? 1 : -1;
+      }
+      // the laptop wakes to its sign-in screen as soon as he's at the desk, and stays on it while we zoom in
+      const live = (idx >= 0 && STATIONS[idx].cta === 'computer') || ph === 'pov-in' || ph === 'computer';
+      if (live !== deskLive) {
+        deskLive = live;
+        room.setDeskLive(live);
+      }
+      room.setChar(p.x, p.y, facing, walkPhase, moving, t);
+
+      // --- camera: follows him up close
+      tgt.set(p.x, 1.05, p.y);
+      let zoomT = userZoom.current;
+      if (idx >= 0 && !moving) {
+        const a = STATIONS[idx].anchor;
+        tgt.set(lerp(p.x, a[0], 0.42), lerp(1.05, a[1], 0.35), lerp(p.y, a[2], 0.42));
+        zoomT = userZoom.current * 1.12;
+      }
+      const damp = 1 - Math.pow(0.02, dt);
+      camTarget.lerp(tgt, damp);
+      camZoom = lerp(camZoom, zoomT, 1 - Math.pow(0.0004, dt));
+
+      // intro zoom-out
+      if (ph === 'entering') {
+        intro.current.v = clamp((now - intro.current.start) / (reduced ? 1 : 1100));
+        if (intro.current.v >= 1) {
+          setPhase('room');
+          phaseRef.current = 'room';
+        }
+      }
+      const iv = easeInOut(intro.current.v);
+      let zoom = camZoom;
+      v3.copy(camTarget);
+      if (iv < 1) {
+        const closeZoom = W < H ? 3.6 : 5.2;
+        const head = tmp.set(p.x, 1.42, p.y);
+        if (W > H) head.addScaledVector(SCREEN_RIGHT, -0.55);
+        zoom = Math.exp(lerp(Math.log(closeZoom), Math.log(camZoom), iv));
+        v3.lerpVectors(head.clone(), camTarget, iv);
+      }
+
+      // POV into the laptop
+      const pv = pov.current;
+      if (pv.v !== pv.to) {
+        const k = clamp((now - pv.start) / pv.dur);
+        pv.v = lerp(pv.from, pv.to, k);
+        if (k >= 1) {
+          pv.v = pv.to;
+          const next: Phase = pv.to ? 'computer' : 'room';
+          setPhase(next);
+          phaseRef.current = next;
+        }
+      }
+      // swing the camera round to face the screen head-on and push in until it fills the view
+      camDir.copy(ISO_DIR);
+      let camDist = 60;
+      if (pv.v > 0) {
+        // stage 1: glide over to the desk and turn to face the screen; stage 2: push into it
+        const a = easeInOut(clamp(pv.v / 0.55));
+        const b = easeInOut(clamp((pv.v - 0.4) / 0.6));
+        const halfH = Math.min(0.19, 0.3 / (W / H)) * 0.96;
+        const zp = room.baseHalf() / halfH;
+        const zDesk = room.baseHalf() / 1.1;
+        const z1 = Math.exp(lerp(Math.log(zoom), Math.log(zDesk), a));
+        zoom = Math.exp(lerp(Math.log(z1), Math.log(zp), b));
+        v3.lerp(room.laptop, a);
+        camDir.lerp(room.laptopNormal, easeInOut(clamp((pv.v - 0.1) / 0.55))).normalize();
+        camDist = Math.exp(lerp(Math.log(60), Math.log(0.55), a));
+      }
+
+      room.camera.position.copy(v3).addScaledVector(camDir, camDist);
+      room.camera.lookAt(v3);
+      room.camera.zoom = zoom;
+      room.camera.updateProjectionMatrix();
+      room.tick(t, dt);
+      room.renderer.render(room.scene, room.camera);
+
+      // --- overlays
+      const showLabels = ph === 'room' && pv.v === 0;
+      STATIONS.forEach((s, i) => {
+        const el = labelRefs.current[i];
+        if (!el) return;
+        const sp = toScreen(v3.set(...s.anchor));
+        el.style.transform = `translate3d(${sp.x}px, ${sp.y}px, 0)`;
+        el.style.opacity = showLabels ? (curNear === i ? '1' : '0.92') : '0';
+        el.style.pointerEvents = showLabels ? 'auto' : 'none';
+      });
+      if (anchorRef.current) {
+        // float the bubble beside his head, never over his face
+        const hs = toScreen(v3.copy(room.charHead()));
+        const fs = toScreen(v3.set(p.x, 0, p.y));
+        const charPx = Math.max(60, fs.y - hs.y);
+        const bw = Math.min(270, W * 0.62);
+        const gap = Math.max(26, charPx * 0.2);
+        let left = hs.x + gap;
+        let side: 'r' | 'l' = 'r';
+        if (left + bw > W - 12) {
+          left = hs.x - gap - bw;
+          side = 'l';
+        }
+        left = clamp(left, 12, W - bw - 12);
+        const bottom = Math.max(150, hs.y + charPx * 0.1);
+        anchorRef.current.style.transform = `translate3d(${left}px, ${bottom}px, 0)`;
+        anchorRef.current.style.width = `${bw}px`;
+        anchorRef.current.style.setProperty('--tail', `${side === 'r' ? 22 : bw - 22}px`);
+        anchorRef.current.dataset.side = side;
+      }
+      if (introRef.current) {
+        const o = 1 - clamp(intro.current.v * 2.2);
+        introRef.current.style.opacity = String(o);
+        introRef.current.style.visibility = o <= 0 ? 'hidden' : 'visible';
+        introRef.current.style.setProperty('--k', String(intro.current.v));
+      }
+      if (lofi.current) {
+        lofi.current.levels(bars);
+        barRefs.current.forEach((b, i) => {
+          if (b) b.style.transform = `scaleY(${lofi.current!.playing ? 0.25 + (bars[(i * 2 + 1) % 32] / 255) * 1.1 : 0.25 + Math.abs(Math.sin(i * 1.7)) * 0.25})`;
         });
-        if (idx !== curActive) {
-          curActive = idx;
-          setActive(idx);
-        }
-        if (idx > curReached) {
-          curReached = idx;
-          setReached(idx);
-        }
-        let nextPose: Pose = 'idle';
-        if (isWalking) nextPose = 'walk';
-        else if (idx === N) nextPose = 'point';
-        else if (idx === 0 && p < FIRST_DWELL_END) nextPose = 'wave';
-        if (nextPose !== curPose) {
-          curPose = nextPose;
-          setPose(nextPose);
-        }
-        const live = idx === N && !isWalking && phaseRef.current === 'room';
-        if (live !== deskLive) {
-          deskLive = live;
-          room.setDeskLive(live);
-        }
+      }
 
-        // camera
-        const cv = interp(camKeys, p);
-        camPos.set(cv[0], cv[1], cv[2]);
-        camLook.set(cv[3], cv[4], cv[5]);
-        if (!reduced) {
-          camPos.x += Math.sin(t * 0.45) * 0.035;
-          camPos.y += Math.sin(t * 0.6) * 0.025;
-        }
-        const pv = pov.current;
-        if (pv.v !== pv.to) {
-          const tt = clamp((now - pv.start) / pv.dur);
-          pv.v = lerp(pv.from, pv.to, tt);
-          if (tt >= 1) {
-            pv.v = pv.to;
-            if (pv.to === 1) setPhase('computer');
-            else {
-              setPhase('room');
-              document.documentElement.classList.remove('locked');
-            }
-          }
-        }
-        if (pv.v > 0) {
-          const e = easeInOut(pv.v);
-          const half = THREE.MathUtils.degToRad(room.camera.fov / 2);
-          const d = Math.min(SCREEN.h / 2 / Math.tan(half), SCREEN.w / 2 / (Math.tan(half) * (W / H))) * 0.97;
-          camPos.lerp(tmp.set(SCREEN.center.x - d, SCREEN.center.y, SCREEN.center.z), e);
-          camLook.lerp(SCREEN.center, e);
-        }
-        room.camera.position.copy(camPos);
-        room.camera.lookAt(camLook);
-        room.camera.updateMatrixWorld();
-
-        room.charShadow.position.set(feet.x, 0.016, feet.z);
-        room.tick(t, dt / 1000);
-        room.renderer.render(room.scene, room.camera);
-
-        // project the character into screen space
-        const fs = toScreen(feet);
-        head.copy(feet).add(tmp.set(0, CHAR_HEIGHT, 0));
-        const hs = toScreen(head);
-        const hPx = fs.y - hs.y;
-        const el = charRef.current;
-        if (el) {
-          const svgH = (hPx * CHAR_VB.h) / (CHAR_VB.feet - CHAR_VB.top);
-          const svgW = (svgH * CHAR_VB.w) / CHAR_VB.h;
-          const x = fs.x - svgW * 0.507;
-          const y = fs.y - (svgH * CHAR_VB.feet) / CHAR_VB.h;
-          el.style.width = `${svgW}px`;
-          el.style.height = `${svgH}px`;
-          el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-          el.style.opacity = String(fs.behind ? 0 : clamp(1 - pv.v * 2.5));
-        }
-
-        let f: 1 | -1 = curFacing;
-        if (isWalking) {
-          const dx = fs.x - prevSX;
-          if (Math.abs(dx) > 0.4) f = dx > 0 ? 1 : -1;
-        } else {
-          lookV.set(...(STATIONS[idx].look as V3));
-          f = toScreen(lookV).x >= fs.x ? 1 : -1;
-        }
-        prevSX = fs.x;
-        if (f !== curFacing) {
-          curFacing = f;
-          setFacing(f);
-        }
-
-        if (anchorRef.current) {
-          const bw = Math.min(380, W * 0.82);
-          const left = clamp(hs.x - bw * 0.3, 12, W - bw - 12);
-          anchorRef.current.style.transform = `translate3d(${left}px, ${Math.max(150, hs.y - 14)}px, 0)`;
-          anchorRef.current.style.width = `${bw}px`;
-          anchorRef.current.style.setProperty('--tail', `${clamp(hs.x - left, 24, bw - 24)}px`);
-        }
-
-        if (introRef.current) {
-          const o = clamp(1 - p / 0.03);
-          introRef.current.style.opacity = String(o);
-          introRef.current.style.visibility = o <= 0 ? 'hidden' : 'visible';
-          introRef.current.style.transform = `translate3d(${-(1 - o) * 80}px,0,0)`;
-        }
-        if (dotRef.current) {
-          let prog = 0;
-          if (p > FIRST_DWELL_END) {
-            const i = (p - FIRST_DWELL_END) / SEG;
-            const seg = Math.floor(i);
-            prog = Math.min(N, seg + smooth(clamp((i - seg) / WALK_SHARE)));
-          }
-          dotRef.current.style.left = `${(prog / N) * 100}%`;
-        }
-
-        raf = requestAnimationFrame(frame);
-      };
       raf = requestAnimationFrame(frame);
-
-      cleanupExtra = () => {
-        window.removeEventListener('resize', onResize);
-        room.dispose();
-      };
-    });
+    };
+    raf = requestAnimationFrame(frame);
 
     return () => {
-      disposed = true;
       cancelAnimationFrame(raf);
-      cleanupExtra();
+      window.removeEventListener('resize', onResize);
+      room.dispose();
       roomRef.current = null;
     };
-  }, [reduced]);
+  }, [sprites, reduced]);
+
+  // ---- input -----------------------------------------------------------------
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (phaseRef.current === 'computer') {
+        if (k === 'escape') closeComputer();
+        return;
+      }
+      if (phaseRef.current === 'intro' && ['enter', ' ', 'arrowdown', 'w', 'a', 's', 'd'].includes(k)) {
+        e.preventDefault();
+        enter();
+        return;
+      }
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        e.preventDefault();
+        keys.current.add(k);
+      }
+      if ((k === 'e' || k === 'enter') && nearRef.current >= 0 && STATIONS[nearRef.current].cta === 'computer') openComputer('profile');
+    };
+    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
+    const wheel = (e: WheelEvent) => {
+      if (phaseRef.current === 'intro') {
+        if (e.deltaY > 0) enter();
+        return;
+      }
+      if (phaseRef.current === 'room') userZoom.current = clamp(userZoom.current * Math.exp(-e.deltaY * 0.003), 0.95, 3.2);
+    };
+    let touchY = 0;
+    const ts = (e: TouchEvent) => (touchY = e.touches[0].clientY);
+    const tm = (e: TouchEvent) => {
+      if (phaseRef.current === 'intro' && touchY - e.touches[0].clientY > 30) enter();
+    };
+    const blur = () => keys.current.clear();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('wheel', wheel, { passive: true });
+    window.addEventListener('touchstart', ts, { passive: true });
+    window.addEventListener('touchmove', tm, { passive: true });
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('wheel', wheel);
+      window.removeEventListener('touchstart', ts);
+      window.removeEventListener('touchmove', tm);
+      window.removeEventListener('blur', blur);
+    };
+  }, [enter, openComputer, closeComputer]);
 
   const onCanvasClick = (e: React.MouseEvent) => {
     const room = roomRef.current;
-    if (!room || phaseRef.current !== 'room') return;
+    if (!room) return;
+    if (phaseRef.current === 'intro') return enter();
+    if (phaseRef.current !== 'room') return;
     const hit = room.pick(e.clientX, e.clientY);
-    if (hit === 'monitor') openComputer();
-    else if (hit === 'football') room.kick();
+    if (hit === 'computer') return openComputer('profile');
+    if (hit === 'football') {
+      room.kick();
+      return goStation(STATIONS.findIndex((s) => s.id === 'sports'));
+    }
+    if (hit === 'bike') {
+      room.rev();
+      return goStation(STATIONS.findIndex((s) => s.id === 'bike'));
+    }
+    const f = room.pickFloor(e.clientX, e.clientY);
+    if (f) walkTo(f.x, f.z);
   };
   const onCanvasMove = (e: React.MouseEvent) => {
     const room = roomRef.current;
@@ -382,78 +434,173 @@ export function Experience() {
     if (h !== hover) setHover(h);
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (phaseRef.current === 'computer') {
-        if (e.key === 'Escape') closeComputer();
-        return;
-      }
-      if (phaseRef.current !== 'room') return;
-      const a = activeRef.current;
-      if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') {
-        e.preventDefault();
-        jumpTo(Math.min(N, a + 1));
-      } else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') {
-        e.preventDefault();
-        jumpTo(Math.max(0, a - 1));
-      } else if ((e.key === 'Enter' || e.key.toLowerCase() === 'e') && a === N) {
-        openComputer();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [jumpTo, openComputer, closeComputer]);
+  const toggleMusic = () => {
+    if (!lofi.current) lofi.current = new LoFi();
+    if (lofi.current.playing) lofi.current.pause();
+    else lofi.current.play();
+    setPlaying(lofi.current.playing);
+  };
+  const skip = (d: 1 | -1) => {
+    if (!lofi.current) lofi.current = new LoFi();
+    lofi.current.skip(d);
+    setTrack(lofi.current.track);
+  };
 
-  const station = STATIONS[active];
   const inRoom = phase === 'room';
-  const showBubble = !walking && inRoom && loaded && !inIntro;
+  const station = near >= 0 ? STATIONS[near] : null;
+  const showBubble = inRoom && !walking && !!station;
 
   return (
-    <>
-      <div className="scroll-track" style={{ height: `${STATIONS.length * 115 + 100}vh` }} />
+    <div className={`den ${inRoom ? 'is-room' : ''} phase-${phase}`}>
+      <canvas ref={canvasRef} className="gl" onClick={onCanvasClick} onMouseMove={onCanvasMove} style={{ cursor: hover ? 'pointer' : phase === 'room' ? 'crosshair' : 'default' }} />
 
-      <div className={`stage ${inRoom ? '' : 'is-pov'}`}>
-        <canvas ref={canvasRef} className="gl" onClick={onCanvasClick} onMouseMove={onCanvasMove} style={{ cursor: hover ? 'pointer' : 'default' }} />
-
-        <div className={`char-el ${facing === -1 ? 'is-left' : ''}`} ref={charRef}>
-          <Character pose={pose} uid="room" />
-        </div>
-
-        <div className="bubble-anchor" ref={anchorRef}>
-          <AnimatePresence mode="wait">
-            {showBubble && (
-              <motion.div
-                key={station.id}
-                className="bubble"
-                initial={{ opacity: 0, y: 14, scale: 0.92 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 6, scale: 0.96, transition: { duration: 0.12 } }}
-                transition={{ type: 'spring', stiffness: 380, damping: 26 }}
-              >
-                <Typewriter text={station.line} />
-                {active === N && (
-                  <button className="bubble-cta" onClick={openComputer}>
-                    Log in to the computer ⏎
-                  </button>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        <div className="vignette" />
-        <div className="grain" />
-
-        <Intro ref={introRef} />
-
-        <Hud visible={inRoom && loaded} intro={inIntro} active={active} reached={reached} dotRef={dotRef} onJump={jumpTo} onSkip={openComputer} />
-
-        <AnimatePresence>{phase === 'computer' && <Computer key="os" onClose={closeComputer} />}</AnimatePresence>
-        {phase === 'computer' && <div className="flash" />}
+      {/* hotspot labels */}
+      <div className="labels" aria-label="Places in the room">
+        {STATIONS.map((s, i) => (
+          <button
+            key={s.id}
+            ref={(el) => (labelRefs.current[i] = el)}
+            className={`label label--${s.side} ${near === i ? 'is-near' : ''}`}
+            onClick={() => goStation(i)}
+          >
+            <span className="ring" />
+            <span className="leader" />
+            <span className="label-text">{s.label}</span>
+          </button>
+        ))}
       </div>
 
+      {/* speech bubble */}
+      <div className="bubble-anchor" ref={anchorRef}>
+        <AnimatePresence mode="wait">
+          {showBubble && station && (
+            <motion.div
+              key={station.id}
+              className="bubble"
+              initial={{ opacity: 0, y: 12, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 6, scale: 0.96, transition: { duration: 0.12 } }}
+              transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+            >
+              <Typewriter text={station.line} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* header */}
+      <header className="topbar">
+        <button className="brand" onClick={() => goStation(0)}>
+          <b>THE DEN</b>
+          <span>KALYAN THIAGARAJAN</span>
+        </button>
+        <nav className={`nav ${menu ? 'is-open' : ''}`}>
+          {NAV.map((n) => (
+            <button key={n.label} onClick={() => openComputer(n.tab)}>
+              {n.label}
+            </button>
+          ))}
+          <a className="nav-resume" href={PROFILE.resume} download>
+            <Download size={16} /> Resume
+          </a>
+        </nav>
+        <button className="burger" onClick={() => setMenu((m) => !m)} aria-label="Menu">
+          {menu ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </header>
+
+      {/* station card */}
+      <AnimatePresence mode="wait">
+        {inRoom && station && !walking && (
+          <motion.aside
+            key={station.id}
+            className="spot-card"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.3, ease: [0.2, 0.9, 0.2, 1] }}
+          >
+            <div className="spot-kicker">{station.label}</div>
+            <h3>{station.title}</h3>
+            <p>{station.tagline}</p>
+            <div className="spot-tags">
+              {station.tags.map((t) => (
+                <span key={t}>{t}</span>
+              ))}
+            </div>
+            {station.cta === 'computer' && (
+              <button className="spot-cta" onClick={() => openComputer('profile')}>
+                Open my résumé <ArrowRight size={16} />
+              </button>
+            )}
+            {station.id === 'bike' && (
+              <button className="spot-cta spot-cta--ghost" onClick={() => roomRef.current?.rev()}>
+                Rev it 🏍️
+              </button>
+            )}
+            {station.id === 'sports' && (
+              <button className="spot-cta spot-cta--ghost" onClick={() => roomRef.current?.kick()}>
+                Kick the ball ⚽
+              </button>
+            )}
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      <div className={`roam-hint ${inRoom ? '' : 'is-hidden'}`}>
+        <kbd>W</kbd>
+        <kbd>A</kbd>
+        <kbd>S</kbd>
+        <kbd>D</kbd>
+        <span>/ Click to roam · Scroll to zoom</span>
+      </div>
+
+      {/* music player */}
+      <div className={`player ${phase === 'intro' ? 'is-hidden' : ''}`}>
+        <button onClick={() => skip(-1)} aria-label="Previous track">
+          <SkipBack size={18} fill="currentColor" />
+        </button>
+        <button onClick={toggleMusic} aria-label={playing ? 'Pause' : 'Play'}>
+          {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+        </button>
+        <button onClick={() => skip(1)} aria-label="Next track">
+          <SkipForward size={18} fill="currentColor" />
+        </button>
+        <div className="wave" title={TRACKS[track].name}>
+          {Array.from({ length: 14 }, (_, i) => (
+            <span key={i} ref={(el) => (barRefs.current[i] = el)} />
+          ))}
+        </div>
+        <div className="track">{TRACKS[track].name}</div>
+      </div>
+
+      {/* intro */}
+      {sprites && (
+        <div className="intro" ref={introRef} onClick={enter}>
+          <div className="intro-copy">
+            <div className="intro-hi">Hey, I'm</div>
+            <h1>Kalyan.</h1>
+            <p className="intro-role">Backend engineer at ManageEngine (Zoho). Java, Python and distributed systems.</p>
+            <p className="intro-body">This is my room. It's a little messy, but everything I love is in here. Walk around, poke at things, and check the laptop for the work.</p>
+            <button className="intro-cta" onClick={enter}>
+              Step inside <ArrowRight size={18} />
+            </button>
+            <div className="intro-scroll">scroll, tap or press enter</div>
+          </div>
+          <div className="intro-art">
+            <i className="spark s1">✦</i>
+            <i className="spark s2">✧</i>
+            <i className="spark s3">✦</i>
+            <img src={sprites.bust.url} alt="Illustration of Kalyan" />
+          </div>
+        </div>
+      )}
+
+      <AnimatePresence>{phase === 'computer' && <Computer key="os" initialTab={tab} bustUrl={sprites?.bust.url} onClose={closeComputer} />}</AnimatePresence>
+      {phase === 'computer' && <div className="flash" />}
+
       <AnimatePresence>{!(loaded && ready) && <Loader key="loader" onDone={() => setLoaded(true)} skip={reduced} />}</AnimatePresence>
-    </>
+    </div>
   );
 }
 

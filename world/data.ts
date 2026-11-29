@@ -1,122 +1,127 @@
 // All copy and coordinates for the room + computer live here.
 
-// ---- 3D room layout (metres-ish). Floor y=0. Walls: left x=-8, back z=-5, right x=8.
+// ---- Isometric room layout. Floor y=0. Room spans x,z in [-6, 6].
+// Walls: left wall at x=-6, right (back) wall at z=-6. Camera looks from +x,+y,+z.
 export type V3 = [number, number, number];
 
 export type Station = {
   id: string;
-  key: string;
-  feet: V3; // where the character stops
-  cam: V3; // camera position while here
-  look: V3; // camera target while here
-  zone: string;
+  label: string; // hotspot label
+  side: 'left' | 'right' | 'top' | 'bottom';
+  feet: [number, number]; // where Kalyan stands (x, z)
+  anchor: V3; // hotspot ring position
   title: string;
   tagline: string;
-  line: string;
+  line: string; // what Kalyan says
   tags: string[];
+  cta?: 'computer';
 };
 
-export const CHAR_HEIGHT = 1.82;
+export const CHAR_HEIGHT = 1.85;
+export const SPAWN: [number, number] = [0.4, 0.8];
 
 export const STATIONS: Station[] = [
   {
-    id: 'spawn',
-    key: '01',
-    feet: [-6.3, 0, 3.7],
-    cam: [-2.0, 2.0, 6.2],
-    look: [-7.2, 1.45, 2.6],
-    zone: 'SPAWN · WINDOW',
-    title: 'Welcome in',
-    tagline: 'Chennai, India · open to relocation',
-    line: "Hey, I'm Kalyan. Welcome to my room. Excuse the mess, I'll show you around.",
-    tags: ['Backend engineer', 'Night owl', 'Chennai'],
+    id: 'desk',
+    label: 'WORK DESK',
+    side: 'left',
+    feet: [-3.9, 3.4],
+    anchor: [-5.3, 1.1, 3.4],
+    title: 'Where the work happens',
+    tagline: 'Software Developer · ManageEngine (Zoho)',
+    line: "This is my battle station. Java services by day, side projects by night. Click the laptop, I'll show you what I've built.",
+    tags: ['Java', 'Python', 'Distributed systems'],
+    cta: 'computer',
   },
   {
-    id: 'sports',
-    key: 'Q',
-    feet: [-6.2, 0, 1.0],
-    cam: [-2.2, 2.0, 3.0],
-    look: [-7.2, 1.2, -0.4],
-    zone: 'PEDAL BAY',
-    title: 'Cycling · Football · Badminton',
-    tagline: 'Anything that makes me sweat and smile',
-    line: 'Weekend rides, five-a-side football, a shuttle smash after work. If there is a game, count me in.',
-    tags: ['Road cycling', 'Football', 'Badminton'],
+    id: 'ideas',
+    label: 'IDEA BOARD',
+    side: 'left',
+    feet: [-4.4, 1.6],
+    anchor: [-5.95, 2.4, 2.6],
+    title: 'Plan → Build → Ship',
+    tagline: 'Ideas never stay on the wall for long',
+    line: 'New ideas land on this board. I plan them, then I can\'t stop until they\'re built.',
+    tags: ['Side projects', 'Product thinking', 'Shipping'],
   },
   {
-    id: 'gym',
-    key: 'E',
-    feet: [-4.5, 0, -3.5],
-    cam: [-3.4, 2.1, 1.0],
-    look: [-5.6, 1.3, -4.4],
-    zone: 'IRON PIT',
-    title: 'Gym guy',
-    tagline: 'Show up. Add a rep. Repeat.',
-    line: 'The gym is non-negotiable. Same habit I bring to code: show up every day and get a little better.',
-    tags: ['Strength training', 'Consistency', 'Discipline'],
+    id: 'bike',
+    label: "THE H'NESS",
+    side: 'right',
+    feet: [2.75, -1.85],
+    anchor: [4.0, 1.15, -2.6],
+    title: "Honda H'ness CB350",
+    tagline: 'Full glossy black. My favourite thing with an engine.',
+    line: "Meet my H'ness. Glossy black, that thump, open roads. Best way to clear my head.",
+    tags: ['Motorcycles', 'Weekend rides', 'Glossy black'],
   },
   {
-    id: 'shoes',
-    key: 'C',
-    feet: [-1.9, 0, -3.5],
-    cam: [-1.7, 2.0, 0.9],
-    look: [-2.9, 1.4, -4.6],
-    zone: 'SOLE STASH',
+    id: 'bed',
+    label: 'THE BED',
+    side: 'top',
+    feet: [-3.0, -2.3],
+    anchor: [-4.6, 0.85, -2.3],
+    title: 'Recharge station',
+    tagline: 'Big rides and late deploys all end here',
+    line: "Yes, I do sleep. Long rides, heavy sessions and late debugging nights all end right here. Best ideas show up just before I doze off.",
+    tags: ['Sleep', 'Recovery', 'Late-night ideas'],
+  },
+  {
+    id: 'squad',
+    label: 'MY SQUAD',
+    side: 'left',
+    feet: [-3.4, -4.3],
+    anchor: [-3.9, 2.6, -5.95],
+    title: 'My squad',
+    tagline: 'The people I play for',
+    line: 'Dad, Mum, my sister, Grandma, Grandpa and my girlfriend. Everything I build, I build for them.',
+    tags: ['Dad', 'Mum', 'Sister', 'Grandma', 'Grandpa', 'Girlfriend'],
+  },
+  {
+    id: 'music',
+    label: 'MUSIC CORNER',
+    side: 'right',
+    feet: [-1.0, -4.2],
+    anchor: [-1.4, 1.1, -5.5],
+    title: 'Movies · Books · The Weeknd',
+    tagline: 'Headphones on. Always.',
+    line: 'Vinyl spinning, The Weeknd on repeat, a movie or a book after. My grey over-ears basically live on me.',
+    tags: ['The Weeknd', 'Movies', 'Reading', 'Over-ear always'],
+  },
+  {
+    id: 'shelves',
+    label: 'THE SHELVES',
+    side: 'right',
+    feet: [2.6, -4.0],
+    anchor: [3.6, 1.3, -5.45],
     title: 'Sneakerhead',
     tagline: 'Every pair has a story',
     line: "Okay, I might have a slight shoe problem. Don't count them. Please.",
     tags: ['Sneakers', 'Fits', 'Collecting'],
   },
   {
-    id: 'family',
-    key: '♥',
-    feet: [2.3, 0, -3.5],
-    cam: [1.6, 2.0, 0.9],
-    look: [0.6, 1.7, -4.6],
-    zone: 'SQUAD WALL',
-    title: 'My squad',
-    tagline: 'The people I play for',
-    line: 'My squad. Dad, Mum, my sister, Grandma, Grandpa and my girlfriend. Everything I build, I build for them.',
-    tags: ['Dad', 'Mum', 'Sister', 'Grandma', 'Grandpa', 'Girlfriend'],
+    id: 'sports',
+    label: 'SPORTS',
+    side: 'right',
+    feet: [3.0, 0.2],
+    anchor: [4.2, 0.4, 0.8],
+    title: 'Cycling · Football · Badminton',
+    tagline: 'If there is a game, count me in',
+    line: 'Weekend rides, five-a-side football, a shuttle smash after work. Kick that ball, go on.',
+    tags: ['Road cycling', 'Football', 'Badminton'],
   },
   {
-    id: 'chill',
-    key: 'X',
-    feet: [6.3, 0, -3.4],
-    cam: [5.0, 2.0, 1.0],
-    look: [4.6, 1.4, -4.6],
-    zone: 'CHILL ZONE',
-    title: 'Movies · Books · The Weeknd',
-    tagline: 'Headphones on. Always.',
-    line: 'Movie nights, a book now and then, and The Weeknd on repeat. These grey headphones basically live on my head.',
-    tags: ['Movies', 'Reading', 'The Weeknd', 'Over-ear always'],
-  },
-  {
-    id: 'ideas',
-    key: 'Z',
-    feet: [6.5, 0, -1.3],
-    cam: [2.4, 2.0, 0.6],
-    look: [7.6, 1.6, -2.6],
-    zone: 'IDEA LAB',
-    title: 'Plan → Build → Ship',
-    tagline: 'Ideas do not stay on the wall for long',
-    line: 'This wall is where new ideas land. I plan them, then I cannot stop until they are built.',
-    tags: ['Side projects', 'Product thinking', 'Shipping'],
-  },
-  {
-    id: 'desk',
-    key: '⏎',
-    feet: [6.2, 0, 2.2],
-    cam: [2.6, 2.0, 3.6],
-    look: [7.6, 1.25, 0.5],
-    zone: 'COMMAND DESK',
-    title: 'Where the work happens',
-    tagline: 'Click the monitor to log in',
-    line: 'And this is where the real work happens. Click the monitor, I will show you what I have built.',
-    tags: ['Java', 'Python', 'Distributed systems'],
+    id: 'gym',
+    label: 'HOME GYM',
+    side: 'bottom',
+    feet: [1.4, 2.6],
+    anchor: [2.4, 0.6, 3.6],
+    title: 'Gym guy',
+    tagline: 'Show up. Add a rep. Repeat.',
+    line: 'The gym is non-negotiable. Same habit I bring to code: show up every day and get a little better.',
+    tags: ['Strength training', 'Consistency', 'Discipline'],
   },
 ];
-
 
 export const PROFILE = {
   name: 'Kalyan Thiagarajan Manivannan',

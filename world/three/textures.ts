@@ -53,9 +53,9 @@ function rng(seed: number) {
 }
 
 // ---------------------------------------------------------------- floor
-export function floorTex() {
+export function floorTex(pal = ['#A86E46', '#9A6340', '#B07650', '#93603C']) {
   const t = makeTex(1024, 1024, (c, w, h) => {
-    c.fillStyle = '#D29E6C';
+    c.fillStyle = pal[0];
     c.fillRect(0, 0, w, h);
     const r = rng(3);
     const rowH = 128;
@@ -63,10 +63,10 @@ export function floorTex() {
       let x = -r() * 300;
       while (x < w) {
         const len = 260 + r() * 260;
-        c.fillStyle = ['#D6A372', '#CB9564', '#D9A976', '#C99062'][Math.floor(r() * 4)];
+        c.fillStyle = pal[Math.floor(r() * 4)];
         c.fillRect(x, y, len, rowH);
-        c.strokeStyle = 'rgba(27,21,19,0.75)';
-        c.lineWidth = 4;
+        c.strokeStyle = 'rgba(42,26,18,0.8)';
+        c.lineWidth = 5;
         c.strokeRect(x, y, len, rowH);
         sketch(c, [[x + 30, y + 40, x + 90, y + 42], [x + len * 0.5, y + 86, x + len * 0.5 + 70, y + 88]], 2, 'rgba(27,21,19,0.25)');
         x += len;
@@ -74,7 +74,7 @@ export function floorTex() {
     }
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(4, 2.6);
+  t.repeat.set(3, 3);
   return t;
 }
 
@@ -725,7 +725,8 @@ const CODE = [
   [1, 'return await', 'reply(audio)', ''],
 ] as const;
 
-export function drawScreen(c: CanvasRenderingContext2D, w: number, h: number, t: number, live: boolean) {
+export function drawScreen(c: CanvasRenderingContext2D, w: number, h: number, t: number, live: boolean, since = 0) {
+  if (live) return drawLogin(c, w, h, t, since);
   c.fillStyle = '#0B1220';
   c.fillRect(0, 0, w, h);
   c.fillStyle = '#121B2C';
@@ -772,17 +773,300 @@ export function drawScreen(c: CanvasRenderingContext2D, w: number, h: number, t:
   c.font = `600 24px ${MONO}`;
   c.fillText('kalyan@0bit:~$ ./login', 20, h - 20);
   if (Math.floor(t * 2) % 2 === 0) c.fillRect(352, h - 40, 14, 26);
-  if (live) {
-    const a = 0.65 + Math.sin(t * 5) * 0.35;
-    c.globalAlpha = a;
-    c.fillStyle = RED;
-    rr(c, w / 2 - 190, h / 2 - 50, 380, 90, 10);
+
+}
+
+// ---------------------------------------------------------------- persian-ish rug
+export function persianTex() {
+  return makeTex(768, 560, (c, w, h) => {
+    c.fillStyle = '#7A3B2E';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#2F3E46';
+    c.fillRect(30, 30, w - 60, h - 60);
+    c.fillStyle = '#C9A46A';
+    c.fillRect(60, 60, w - 120, h - 120);
+    c.fillStyle = '#8C4636';
+    c.fillRect(80, 80, w - 160, h - 160);
+    // medallion
+    c.save();
+    c.translate(w / 2, h / 2);
+    for (const [r, col] of [[150, '#2F3E46'], [110, '#C9A46A'], [70, '#7A3B2E'], [30, '#E6D3A8']] as const) {
+      c.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const rr2 = i % 2 ? r * 0.72 : r;
+        c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr2 * 1.3, Math.sin(a) * rr2);
+      }
+      c.closePath();
+      c.fillStyle = col;
+      c.fill();
+    }
+    c.restore();
+    // border motifs
+    c.fillStyle = '#E6D3A8';
+    for (let x = 44; x < w - 30; x += 28) {
+      c.fillRect(x, 40, 10, 10);
+      c.fillRect(x, h - 50, 10, 10);
+    }
+    for (let y = 44; y < h - 30; y += 28) {
+      c.fillRect(40, y, 10, 10);
+      c.fillRect(w - 50, y, 10, 10);
+    }
+    c.strokeStyle = INK;
+    c.lineWidth = 8;
+    c.strokeRect(4, 4, w - 8, h - 8);
+    // fringe
+    c.fillStyle = '#EADBC2';
+  });
+}
+
+export function sketchPortraitTex(img: HTMLCanvasElement) {
+  return makeTex(420, 520, (c, w, h) => {
+    c.fillStyle = '#F7F1E4';
+    c.fillRect(0, 0, w, h);
+    const s = Math.min((w - 40) / img.width, (h - 40) / img.height);
+    const iw = img.width * s;
+    const ih = img.height * s;
+    c.filter = 'grayscale(1) contrast(1.15)';
+    c.drawImage(img, (w - iw) / 2, h - ih - 10, iw, ih);
+    c.filter = 'none';
+  });
+}
+
+export function blindsTex() {
+  return makeTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#F2E6D2';
+    c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 18) {
+      c.fillStyle = '#D9C8AD';
+      c.fillRect(0, y + 13, w, 5);
+      c.fillStyle = 'rgba(42,26,18,0.6)';
+      c.fillRect(0, y + 17, w, 1.5);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- moody loft pieces
+// trowelled grey concrete with soft mottling and faint form-tie dots
+export function concreteTex(base = '#6A6D72') {
+  const t = makeTex(1024, 512, (c, w, h) => {
+    c.fillStyle = base;
+    c.fillRect(0, 0, w, h);
+    const r = rng(21);
+    for (let i = 0; i < 260; i++) {
+      const x = r() * w;
+      const y = r() * h;
+      const rad = 20 + r() * 90;
+      const g = c.createRadialGradient(x, y, 0, x, y, rad);
+      const a = 0.04 + r() * 0.06;
+      g.addColorStop(0, r() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g;
+      c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 1800; i++) {
+      c.fillStyle = `rgba(0,0,0,${0.05 + r() * 0.1})`;
+      c.fillRect(r() * w, r() * h, 1.5, 1.5);
+    }
+    c.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let x = 128; x < w; x += 256) for (let y = 128; y < h; y += 256) {
+      c.beginPath();
+      c.arc(x, y, 5, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 1);
+  return t;
+}
+
+// black and white concentric ring rug
+export function ringRugTex() {
+  return makeTex(1024, 768, (c, w, h) => {
+    c.fillStyle = '#ECE8E0';
+    c.fillRect(0, 0, w, h);
+    c.save();
+    c.translate(w / 2, h / 2);
+    c.scale(1, h / w);
+    c.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const rad = 30 + i * 22;
+      c.beginPath();
+      const wob = (a: number) => rad + Math.sin(a * 5 + i) * 4 + Math.sin(a * 11 + i * 2) * 2;
+      for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.04) {
+        const rr2 = wob(a);
+        if (a === 0) c.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2);
+        else c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2);
+      }
+      c.lineWidth = 9 + (i % 3) * 2;
+      c.strokeStyle = '#15161A';
+      c.stroke();
+    }
+    c.restore();
+    c.strokeStyle = '#15161A';
+    c.lineWidth = 14;
+    c.strokeRect(7, 7, w - 14, h - 14);
+  });
+}
+
+// city at night through the window
+export function nightSkylineTex() {
+  return makeTex(1024, 820, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#0B1020');
+    g.addColorStop(0.6, '#1C2440');
+    g.addColorStop(1, '#3A2E44');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    const r = rng(5);
+    c.fillStyle = '#F2EEDF';
+    for (let i = 0; i < 60; i++) c.fillRect(r() * w, r() * h * 0.45, 2, 2);
+    c.beginPath();
+    c.arc(790, 150, 46, 0, Math.PI * 2);
+    c.fillStyle = '#F4EBD0';
     c.fill();
-    c.globalAlpha = 1;
-    c.fillStyle = '#FFFFFF';
-    c.font = `64px ${DISPLAY}`;
-    c.textAlign = 'center';
-    c.fillText('CLICK TO LOG IN', w / 2, h / 2 + 18);
-    c.textAlign = 'left';
+    let x = -20;
+    while (x < w) {
+      const bw = 70 + r() * 110;
+      const bh = 200 + r() * 420;
+      c.fillStyle = r() > 0.5 ? '#0E1222' : '#141A2E';
+      c.fillRect(x, h - bh, bw, bh);
+      for (let wy = h - bh + 18; wy < h - 10; wy += 26)
+        for (let wx = x + 10; wx < x + bw - 12; wx += 20)
+          if (r() > 0.62) {
+            c.fillStyle = r() > 0.3 ? 'rgba(255,200,120,0.85)' : 'rgba(170,200,255,0.7)';
+            c.fillRect(wx, wy, 9, 12);
+          }
+      x += bw + 6;
+    }
+  });
+}
+
+// glowing heartbeat line, transparent background
+export function heartbeatTex() {
+  return makeTex(1024, 320, (c) => {
+    const pts: [number, number][] = [[30, 190], [300, 190], [340, 150], [375, 190], [430, 190], [470, 40], [515, 290], [560, 190], [640, 190], [680, 120], [715, 190], [990, 190]];
+    const path = () => {
+      c.beginPath();
+      pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    };
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    for (const [lw, col, blur] of [[26, 'rgba(150,200,255,0.25)', 40], [14, 'rgba(190,225,255,0.6)', 18], [7, '#F4FAFF', 6]] as const) {
+      c.shadowColor = 'rgba(140,200,255,0.9)';
+      c.shadowBlur = blur;
+      c.lineWidth = lw;
+      c.strokeStyle = col;
+      path();
+      c.stroke();
+    }
+  });
+}
+
+// ---------------------------------------------------------------- laptop sign-in (Riot-client style)
+const LOGIN_USER = '0bit07';
+function drawLogin(c: CanvasRenderingContext2D, w: number, h: number, t: number, k: number) {
+  // right: dark tactical art side
+  c.fillStyle = '#0F1923';
+  c.fillRect(0, 0, w, h);
+  c.save();
+  c.globalAlpha = 0.9;
+  c.fillStyle = RED;
+  c.beginPath();
+  c.moveTo(w * 0.62, 0);
+  c.lineTo(w * 0.78, 0);
+  c.lineTo(w * 0.56, h);
+  c.lineTo(w * 0.4, h);
+  c.fill();
+  c.globalAlpha = 0.18;
+  c.beginPath();
+  c.moveTo(w * 0.84, 0);
+  c.lineTo(w * 0.9, 0);
+  c.lineTo(w * 0.68, h);
+  c.lineTo(w * 0.62, h);
+  c.fill();
+  c.restore();
+  c.save();
+  c.font = `200px ${DISPLAY}`;
+  c.lineWidth = 3;
+  c.strokeStyle = 'rgba(236,232,225,0.22)';
+  c.strokeText('0BIT', 470, 420);
+  c.restore();
+  // faint auth log on the art side
+  c.font = `500 17px ${MONO}`;
+  const log = ['> auth.handshake ........ OK', '> region: ap-south · chennai', '> agent: kalyan · lvl 2+', '> anti-bug: 80% fewer', '> awaiting credentials_'];
+  log.forEach((l, i) => {
+    c.fillStyle = i === log.length - 1 ? RED : 'rgba(236,232,225,0.55)';
+    c.fillText(l, 520, 470 + i * 26);
+  });
+  // left: cream sign-in panel
+  const pw = 400;
+  c.fillStyle = '#ECE8E1';
+  c.fillRect(0, 0, pw, h);
+  c.fillStyle = RED;
+  c.fillRect(0, 0, 8, h);
+  c.fillStyle = '#0F1923';
+  c.font = `30px ${DISPLAY}`;
+  c.fillText('0BIT', 48, 70);
+  c.fillStyle = RED;
+  c.fillText('.OS', 48 + c.measureText('0BIT').width, 70);
+  c.fillStyle = '#0F1923';
+  c.font = `700 40px ${UI}`;
+  c.fillText('Sign in', 48, 150);
+  const field = (y: number, label: string, value: string, active: boolean) => {
+    c.fillStyle = active ? '#FFFFFF' : '#E0DCD4';
+    c.fillRect(48, y, pw - 96, 64);
+    if (active) {
+      c.fillStyle = '#0F1923';
+      c.fillRect(48, y + 61, pw - 96, 3);
+    }
+    c.fillStyle = '#6B7380';
+    c.font = `700 14px ${UI}`;
+    c.fillText(label, 62, y + 22);
+    c.fillStyle = '#0F1923';
+    c.font = `600 24px ${MONO}`;
+    c.fillText(value, 62, y + 50);
+    if (active && Math.floor(t * 2.5) % 2 === 0) c.fillRect(64 + c.measureText(value).width, y + 32, 3, 24);
+  };
+  const nu = Math.max(0, Math.min(LOGIN_USER.length, Math.floor((k - 0.3) * 9)));
+  const np = Math.max(0, Math.min(10, Math.floor((k - 1.2) * 14)));
+  field(190, 'USERNAME', LOGIN_USER.slice(0, nu), np === 0);
+  field(274, 'PASSWORD', '•'.repeat(np), np > 0 && np < 10);
+  // stay signed in
+  const ticked = k > 2.1;
+  c.strokeStyle = '#0F1923';
+  c.lineWidth = 2;
+  c.strokeRect(50, 366, 22, 22);
+  if (ticked) {
+    c.fillStyle = RED;
+    c.fillRect(54, 370, 14, 14);
   }
+  c.fillStyle = '#0F1923';
+  c.font = `600 18px ${UI}`;
+  c.fillText('Stay signed in', 84, 384);
+  // arrow button
+  const ready = np >= 10;
+  const pulse = ready ? 0.75 + Math.sin(t * 6) * 0.25 : 1;
+  const bx = pw / 2 - 44;
+  const by = 430;
+  c.globalAlpha = pulse;
+  c.fillStyle = ready ? RED : '#C9C4BB';
+  rr(c, bx, by, 88, 88, 22);
+  c.fill();
+  c.globalAlpha = 1;
+  c.strokeStyle = '#FFFFFF';
+  c.lineWidth = 6;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(bx + 28, by + 44);
+  c.lineTo(bx + 60, by + 44);
+  c.moveTo(bx + 46, by + 30);
+  c.lineTo(bx + 60, by + 44);
+  c.lineTo(bx + 46, by + 58);
+  c.stroke();
+  c.fillStyle = ready ? '#0F1923' : '#8B8F96';
+  c.font = `700 15px ${UI}`;
+  c.textAlign = 'center';
+  c.fillText(ready ? 'CLICK OR PRESS E TO LOG IN' : 'ENTERING CREDENTIALS…', pw / 2, 566);
+  c.textAlign = 'left';
 }

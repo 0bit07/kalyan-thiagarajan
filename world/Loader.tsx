@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 
 const TIPS = [
-  'TIP: The football is kickable.',
-  'TIP: Use ← → to jump between stops.',
-  'TIP: Recruiters can skip straight to the résumé.',
+  'Tip: the football is kickable.',
+  'Tip: WASD or click the floor to walk around.',
+  'Tip: Work, Projects and Resume are in the top right.',
+  "Tip: click the H'ness.",
 ];
 
 export function Loader({ onDone, skip }: { onDone: () => void; skip: boolean }) {
@@ -37,9 +38,9 @@ export function Loader({ onDone, skip }: { onDone: () => void; skip: boolean }) 
       exit={{ clipPath: 'polygon(0 0, 100% 0, 100% 0, 0 0)', transition: { duration: 0.6, ease: [0.7, 0, 0.2, 1] } }}
     >
       <div className="loader-inner">
-        <div className="loader-label">LOADING MAP</div>
+        <div className="loader-label">LOADING</div>
         <div className="loader-title">THE DEN</div>
-        <div className="loader-sub">Kalyan's room · Chennai</div>
+        <div className="loader-sub">Kalyan Thiagarajan · tidying up the room (a little)</div>
         <div className="loader-bar">
           <i style={{ width: `${pct}%` }} />
         </div>

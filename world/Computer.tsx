@@ -3,7 +3,6 @@ import { AnimatePresence, motion, type Variants } from 'motion/react';
 import {
   User, Briefcase, Crosshair, FolderGit, Trophy, Radio, Power, Mail, Github, Linkedin, Download, MapPin, ExternalLink,
 } from 'lucide-react';
-import { Character } from './Character';
 import { ACCOLADES, ARSENAL, EDUCATION, EXPERIENCE, PROFILE, PROJECTS, STATS } from './data';
 
 const TABS = [
@@ -14,17 +13,20 @@ const TABS = [
   { id: 'accolades', label: 'Accolades', icon: Trophy },
   { id: 'comms', label: 'Contact', icon: Radio },
 ] as const;
-type TabId = (typeof TABS)[number]['id'];
+export type TabId = (typeof TABS)[number]['id'];
 
-const BOOT = [
-  '0BIT.OS v7 · secure boot',
-  '[ OK ] mounting /home/kalyan',
-  '[ OK ] loading agent profile: 0bit07',
-  '[ OK ] warming up the JVM',
-  '[ OK ] connecting to postgres',
-  '[ OK ] bug count: down 80%',
-  '> welcome back. take a look around.',
-];
+// coding-style sign-in that plays before the OS
+const AUTH_LOG = [
+  ['$', 'ssh kalyan@0bit.os --agent'],
+  ['ok', 'handshake · tls 1.3 · ap-south'],
+  ['ok', 'credentials verified'],
+  ['ok', 'mounting /home/kalyan'],
+  ['ok', 'warming up the JVM'],
+  ['ok', 'connecting to postgres'],
+  ['ok', 'bug count: down 80%'],
+  ['>', 'welcome back, agent.'],
+] as const;
+const USER = '0bit07';
 
 const list: Variants = {
   hidden: {},
@@ -35,21 +37,9 @@ const item: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.2, 0.9, 0.2, 1] as const } },
 };
 
-export function Computer({ onClose }: { onClose: () => void }) {
+export function Computer({ onClose, initialTab = 'profile', bustUrl }: { onClose: () => void; initialTab?: TabId; bustUrl?: string }) {
   const [booted, setBooted] = useState(false);
-  const [lines, setLines] = useState(0);
-  const [tab, setTab] = useState<TabId>('profile');
-
-  useEffect(() => {
-    if (booted) return;
-    if (lines >= BOOT.length) {
-      const t = setTimeout(() => setBooted(true), 380);
-      return () => clearTimeout(t);
-    }
-    const t = setTimeout(() => setLines((n) => n + 1), lines === 0 ? 150 : 110);
-    return () => clearTimeout(t);
-  }, [lines, booted]);
-
+  const [tab, setTab] = useState<TabId>(initialTab);
   return (
     <motion.div
       className="os"
@@ -60,22 +50,7 @@ export function Computer({ onClose }: { onClose: () => void }) {
     >
       <div className="os-scan" />
       {!booted ? (
-        <div className="boot" onClick={() => setBooted(true)}>
-          {BOOT.slice(0, lines).map((l, i) => (
-            <div key={i} className={l.startsWith('[ OK ]') ? 'ok' : l.startsWith('>') ? 'prompt' : 'head'}>
-              {l.startsWith('[ OK ]') ? (
-                <>
-                  <b>[ OK ]</b>
-                  {l.slice(6)}
-                </>
-              ) : (
-                l
-              )}
-            </div>
-          ))}
-          <span className="caret-block" />
-          <small>click to skip</small>
-        </div>
+        <Login bustUrl={bustUrl} onDone={() => setBooted(true)} />
       ) : (
         <div className="os-shell">
           <header className="os-top">
@@ -101,7 +76,7 @@ export function Computer({ onClose }: { onClose: () => void }) {
           </header>
 
           <div className="os-body">
-            <AgentCard />
+            <AgentCard bustUrl={bustUrl} />
             <main className="os-main">
               <AnimatePresence mode="wait">
                 <motion.section
@@ -128,12 +103,12 @@ export function Computer({ onClose }: { onClose: () => void }) {
   );
 }
 
-function AgentCard() {
+function AgentCard({ bustUrl }: { bustUrl?: string }) {
   return (
     <aside className="agent">
       <div className="agent-portrait">
         <div className="agent-bg">KALYAN</div>
-        <Character pose="idle" className="agent-char" uid="agent" />
+        {bustUrl && <img className="agent-char" src={bustUrl} alt="Kalyan" />}
       </div>
       <div className="agent-info">
         <div className="agent-handle">AGENT // {PROFILE.handle.toUpperCase()}</div>
@@ -394,5 +369,91 @@ function CommsTab() {
         <span className="ok">reply</span> from 0bit07: open to relocation, time=fast
       </motion.pre>
     </>
+  );
+}
+
+function Login({ bustUrl, onDone }: { bustUrl?: string; onDone: () => void }) {
+  const [k, setK] = useState(0); // seconds since the sign-in screen opened
+  useEffect(() => {
+    const start = performance.now();
+    let raf = 0;
+    const tick = () => {
+      const v = (performance.now() - start) / 1000;
+      setK(v);
+      if (v > 4.6) onDone();
+      else raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const nu = Math.max(0, Math.min(USER.length, Math.floor((k - 0.35) * 10)));
+  const np = Math.max(0, Math.min(12, Math.floor((k - 1.05) * 16)));
+  const ticked = k > 1.95;
+  const pressed = k > 2.15;
+  const logN = pressed ? Math.min(AUTH_LOG.length, Math.floor((k - 2.25) * 6) + 1) : 0;
+  const welcome = k > 3.75;
+  return (
+    <div className="login" onClick={onDone}>
+      <motion.aside className="login-panel" initial={{ x: -60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.4, ease: [0.2, 0.9, 0.2, 1] }}>
+        <div className="login-logo">
+          0BIT<b>.OS</b>
+        </div>
+        <h2>Sign in</h2>
+        <label className={`login-field ${np === 0 ? 'is-active' : ''}`}>
+          <span>USERNAME</span>
+          <code>
+            {USER.slice(0, nu)}
+            {np === 0 && <i className="login-caret" />}
+          </code>
+        </label>
+        <label className={`login-field ${np > 0 && !pressed ? 'is-active' : ''}`}>
+          <span>PASSWORD</span>
+          <code>
+            {'•'.repeat(np)}
+            {np > 0 && !pressed && <i className="login-caret" />}
+          </code>
+        </label>
+        <div className="login-stay">
+          <i className={ticked ? 'on' : ''} /> Stay signed in
+        </div>
+        <button className={`login-go ${np >= 12 ? 'is-ready' : ''} ${pressed ? 'is-pressed' : ''}`} tabIndex={-1}>
+          {pressed ? <span className="login-spin" /> : '→'}
+        </button>
+        <small>{pressed ? 'AUTHENTICATING…' : 'click anywhere to skip'}</small>
+      </motion.aside>
+      <div className="login-art">
+        <div className="login-slash" />
+        <div className="login-slash login-slash--thin" />
+        <div className="login-word">KALYAN</div>
+        {bustUrl && (
+          <motion.img
+            className="login-agent"
+            src={bustUrl}
+            alt=""
+            initial={{ opacity: 0, x: 40 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6, delay: 0.15, ease: [0.2, 0.9, 0.2, 1] }}
+          />
+        )}
+        <div className="login-term">
+          {AUTH_LOG.slice(0, logN).map(([kind, text], i) => (
+            <div key={i} className={`t-${kind === '$' ? 'cmd' : kind === 'ok' ? 'ok' : 'end'}`}>
+              {kind === 'ok' ? <b>[ OK ]</b> : <b>{kind}</b>} {text}
+            </div>
+          ))}
+          {pressed && logN < AUTH_LOG.length && <i className="login-caret login-caret--red" />}
+        </div>
+      </div>
+      <AnimatePresence>
+        {welcome && (
+          <motion.div className="login-welcome" initial={{ opacity: 0, scaleY: 0.2 }} animate={{ opacity: 1, scaleY: 1 }} transition={{ duration: 0.25 }}>
+            <span>AGENT 0BIT07</span>
+            <strong>WELCOME BACK</strong>
+            <em>AFK: cycling · football · gym · The Weeknd</em>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
