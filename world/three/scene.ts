@@ -15,7 +15,7 @@ export type Box2 = { x0: number; x1: number; z0: number; z1: number };
 export const ISO_DIR = new THREE.Vector3(1, 0.9, 1).normalize();
 const ELEV_COS = Math.sqrt(ISO_DIR.x ** 2 + ISO_DIR.z ** 2);
 
-export type Pick = 'computer' | 'football' | 'bike' | null;
+export type Pick = 'computer' | 'football' | 'bike' | `friend:${number}` | null;
 
 export type Room = {
   scene: THREE.Scene;
@@ -728,8 +728,46 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
     // clumsy bits
     box([0.28, 0.03, 0.1], '#F2E6D2', [-1.8, 0.015, 1.8], { rot: [0, 0.6, 0] });
     box([0.26, 0.03, 0.1], '#F2E6D2', [-1.5, 0.015, 2.1], { rot: [0, -0.3, 0] });
-    box([0.6, 0.06, 0.6], '#D9B07A', [0.6, 0.03, -4.4], { rot: [0, 0.3, 0] });
+    box([0.6, 0.06, 0.6], '#D9B07A', [5.3, 0.03, -0.6], { rot: [0, 0.3, 0] });
     for (const [x, z] of [[-3.8, 4.9], [-3.4, 5.1], [-4.2, 5.3]]) ball(0.07, '#F7F1E4', [x, 0.07, z]);
+  }
+
+  // ---------------------------------------------------------------- friends sideboard: standing photo frames
+  const friendFrames: THREE.Object3D[] = [];
+  {
+    const cx = 0.675;
+    const cz = -5.71;
+    box([1.55, 0.06, 0.46], '#C7B08A', [cx, 0.58, cz]); // oak top
+    box([1.5, 0.46, 0.42], '#2A1E17', [cx, 0.32, cz]);
+    for (const dx of [-0.37, 0.37]) {
+      box([0.72, 0.4, 0.01], '#33251C', [cx + dx, 0.33, cz + 0.212]);
+      box([0.12, 0.015, 0.02], '#C9A86A', [cx + dx * 0.15, 0.36, cz + 0.225], { ink: false });
+    }
+    for (const dx of [-0.7, 0.7]) box([0.04, 0.1, 0.04], '#141519', [cx + dx, 0.05, cz + 0.17]);
+    box([1.45, 0.012, 0.02], '', [cx, 0.545, cz + 0.22], { mat: glow('#FFC88A'), ink: false, cast: false });
+    block(-0.12, 1.47, -5.95, -5.46);
+    // [friend group, photo, x, width, height, tilt]
+    const layout: [number, string, number, number, number, number][] = [
+      [0, '/friends/srv-2.jpg', 0.04, 0.22, 0.3, 0.06],
+      [0, '/friends/srv-1.jpg', 0.36, 0.36, 0.27, -0.04],
+      [1, '/friends/skct.jpg', 0.83, 0.48, 0.27, 0.02],
+      [2, '/friends/zoho.jpg', 1.27, 0.32, 0.24, -0.05],
+    ];
+    const loader = new THREE.TextureLoader();
+    for (const [gi, url, x, w, h, tilt] of layout) {
+      const g = new THREE.Group();
+      g.position.set(x, 0.61, cz + 0.02 + (gi === 1 ? -0.06 : 0.03));
+      g.rotation.set(-0.14, 0.18 + tilt, 0);
+      g.userData.friend = gi;
+      box([w + 0.05, h + 0.05, 0.02], '#141519', [0, h / 2 + 0.025, 0], { parent: g });
+      const tex = loader.load(url);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      plane(w, h, flat(tex, false, '#E6E2DA'), [0, h / 2 + 0.025, 0.011], [0, 0, 0], g);
+      rod([0, h * 0.6, -0.01], [0, 0.0, -0.16], 0.008, '#141519', g, false);
+      scene.add(g);
+      friendFrames.push(g);
+    }
   }
 
   // ---------------------------------------------------------------- clothes lying around
@@ -933,12 +971,13 @@ export function createRoom(canvas: HTMLCanvasElement, sprite: CutOut, charHeight
   };
   const pick = (x: number, y: number): Pick => {
     setRay(x, y);
-    const hits = ray.intersectObjects([...laptopParts, football, football2, bikeGroup], true);
+    const hits = ray.intersectObjects([...laptopParts, football, football2, bikeGroup, ...friendFrames], true);
     for (const h of hits) {
       let o: THREE.Object3D | null = h.object;
       while (o) {
         if (o === football || o === football2) return 'football';
         if (o === bikeGroup) return 'bike';
+        if (typeof o.userData.friend === 'number') return `friend:${o.userData.friend as number}`;
         if (laptopParts.includes(o)) return 'computer';
         o = o.parent;
       }

@@ -78,6 +78,17 @@ export const STATIONS: Station[] = [
     tags: ['Dad', 'Mum', 'Sister', 'Grandma', 'Grandpa', 'Girlfriend'],
   },
   {
+    id: 'friends',
+    label: 'MY PEOPLE',
+    side: 'bottom',
+    feet: [0.7, -4.35],
+    anchor: [0.7, 0.95, -5.6],
+    title: 'The people who made me',
+    tagline: 'School, college and work',
+    line: "These frames are my people: school, college and the Zoho crew. Click a photo and I'll tell you about them.",
+    tags: ['SRV Boys', 'SKCT', 'Team Zoho'],
+  },
+  {
     id: 'music',
     label: 'MUSIC CORNER',
     side: 'right',
@@ -230,4 +241,36 @@ export const ACCOLADES = [
   { tier: 'COMPLETED', title: 'Qualcomm Academy', when: 'Mar 2026', text: 'Technical course enrolment and training.' },
   { tier: 'RECRUITER', title: 'Campus recruitment for ManageEngine', when: '2025', text: 'Represented ManageEngine in campus technical hiring drives, including Coimbatore.' },
   { tier: 'COMMUNITY', title: 'GDG DevFest Chennai', when: '2025 · 2026', text: 'DevFest 2025 at IIT Madras Research Park and GDG DevFest Chennai 2026.' },
+];
+
+// Friends on the sideboard. Click a frame (or a chip on the card) to open the photo with its story.
+export type FriendGroup = { id: string; title: string; when: string; where: string; photos: string[]; story: string };
+export const FRIENDS: FriendGroup[] = [
+  {
+    id: 'srv',
+    title: 'SRV Boys',
+    when: '2016 – 2020',
+    where: 'School',
+    photos: ['/friends/srv-1.jpg', '/friends/srv-2.jpg'],
+    story:
+      "My school gang. Four years of growing up together, and we never really stopped. Late-night hangouts, hill trips, and a group chat that never goes quiet. They're still the first people I call.",
+  },
+  {
+    id: 'skct',
+    title: 'SKCT',
+    when: '2020 – 2024',
+    where: 'College · Sri Krishna College of Technology',
+    photos: ['/friends/skct.jpg'],
+    story:
+      'Engineering with this lot was never boring. Project deadlines, last-minute builds, trips and a lot of laughing at things only we found funny. Four years that taught me how to build with people.',
+  },
+  {
+    id: 'zoho',
+    title: 'Team Zoho',
+    when: '2024',
+    where: 'Work · ManageEngine, Zoho Corporation',
+    photos: ['/friends/zoho.jpg'],
+    story:
+      'The crew I ship with at Zoho. Code reviews and production fixes during the week, team outings like this one when we get the chance. Good engineers, better people.',
+  },
 ];

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { AnimatePresence, motion } from 'motion/react';
-import { Menu, X, SkipBack, SkipForward, Play, Pause, Download, ArrowRight } from 'lucide-react';
+import { Menu, X, SkipBack, SkipForward, Play, Pause, FileText, ArrowRight } from 'lucide-react';
 import { Computer, type TabId } from './Computer';
 import { Loader } from './Loader';
-import { CHAR_HEIGHT, PROFILE, SPAWN, STATIONS } from './data';
+import { CHAR_HEIGHT, FRIENDS, SPAWN, STATIONS } from './data';
+import { FriendsLightbox } from './Friends';
 import { createRoom, ISO_DIR, type Room } from './three/scene';
 import { loadCharacter, type CutOut } from './sprite';
 import { buildGrid, blocked, findPath, type Grid } from './pathfind';
@@ -35,6 +36,9 @@ export function Experience() {
   const barRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const introRef = useRef<HTMLDivElement>(null);
   const music = useRef<Playlist | null>(null);
+  const [friendsAt, setFriendsAt] = useState<number | null>(null);
+  const friendsOpen = useRef(false);
+  friendsOpen.current = friendsAt !== null;
   const [songIdx, setSongIdx] = useState(0);
 
   const [sprites, setSprites] = useState<{ full: CutOut; bust: CutOut } | null>(null);
@@ -369,6 +373,7 @@ export function Experience() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
+      if (friendsOpen.current) return; // the photo viewer has the keyboard
       if (phaseRef.current === 'computer') {
         if (k === 'escape') closeComputer();
         return;
@@ -428,6 +433,10 @@ export function Experience() {
     if (hit === 'bike') {
       room.rev();
       return goStation(STATIONS.findIndex((s) => s.id === 'bike'));
+    }
+    if (hit?.startsWith('friend:')) {
+      setFriendsAt(Number(hit.slice(7)));
+      return goStation(STATIONS.findIndex((s) => s.id === 'friends'));
     }
     const f = room.pickFloor(e.clientX, e.clientY);
     if (f) walkTo(f.x, f.z);
@@ -511,8 +520,8 @@ export function Experience() {
               {n.label}
             </button>
           ))}
-          <a className="nav-resume" href={PROFILE.resume} download>
-            <Download size={16} /> Resume
+          <a className="nav-resume" href="/resume/">
+            <FileText size={16} /> Resume
           </a>
         </nav>
         <button className="burger" onClick={() => setMenu((m) => !m)} aria-label="Menu">
@@ -549,6 +558,12 @@ export function Experience() {
                 Rev it 🏍️
               </button>
             )}
+            {station.id === 'friends' &&
+              FRIENDS.map((f, i) => (
+                <button key={f.id} className="spot-cta spot-cta--ghost" onClick={() => setFriendsAt(i)}>
+                  {f.title} · {f.when.replace(/20(\d\d)/g, "'$1")}
+                </button>
+              ))}
             {station.id === 'sports' && (
               <button className="spot-cta spot-cta--ghost" onClick={() => roomRef.current?.kick()}>
                 Kick the ball ⚽
@@ -593,9 +608,14 @@ export function Experience() {
             <h1>Kalyan.</h1>
             <p className="intro-role">Backend Engineer. Java, Python and distributed systems.</p>
             <p className="intro-body">This is my room. It's a little messy, but everything I love is in here. Walk around, poke at things, and check the laptop for the work.</p>
-            <button className="intro-cta" onClick={enter}>
-              Step inside <ArrowRight size={18} />
-            </button>
+            <div className="intro-ctas">
+              <button className="intro-cta" onClick={enter}>
+                Step inside <ArrowRight size={18} />
+              </button>
+              <a className="intro-cta intro-cta--ghost" href="/resume/" onClick={(e) => e.stopPropagation()}>
+                <FileText size={17} /> 30-second résumé
+              </a>
+            </div>
             <div className="intro-scroll">scroll, tap or press enter</div>
           </div>
           <div className="intro-art">
@@ -607,6 +627,7 @@ export function Experience() {
         </div>
       )}
 
+      <AnimatePresence>{friendsAt !== null && <FriendsLightbox key="friends" group={friendsAt} onClose={() => setFriendsAt(null)} />}</AnimatePresence>
       <AnimatePresence>{phase === 'computer' && <Computer key="os" initialTab={tab} bustUrl={sprites?.bust.url} onClose={closeComputer} />}</AnimatePresence>
       {phase === 'computer' && <div className="flash" />}
 
